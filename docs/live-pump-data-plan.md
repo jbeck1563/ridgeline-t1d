@@ -97,6 +97,7 @@ A small standalone ESP32 on the handlebar that shows blood sugar while riding.
 - The pump only provides the current reading, so the firmware keeps a RAM ring buffer from the moment of connection and draws the ride graph from it. It is lost at power-off by design.
 - Reading older than a set age (for example 10 minutes) is greyed and labelled stale; connection loss is shown plainly, never as the last value.
 - No touch input, so it works in gloves.
+- Pairing setup over Wi-Fi: see the next section. Wi-Fi is used only for that, never while riding.
 - Firmware power management: light sleep between BLE connection events, lower CPU clock, Wi-Fi off. It is a requirement, not an optimisation (see power).
 
 ### Board
@@ -120,6 +121,17 @@ From the Heltec HT-VME290 datasheet Rev 1.0, Table 3.2 (battery at 3.8 V): BLE 1
 - LiPo capacity drops in the cold, and the cell must not be charged below 0 C.
 - Once hardware arrives, measure real draw with a USB power meter or power profiler and confirm the budget before relying on the runtime.
 
+### Pairing setup over Wi-Fi
+
+The owner now uses the Tandem t:slim mobile app (investigational) and will unpair it when dirt biking, so the reader will likely need the pump's 6-digit EC-JPAKE code entered again each ride. The E290 has one user button, which makes six digits awkward to enter. Instead, a phone types the code into a small setup page.
+
+- **When.** On boot with no valid pump pairing, or on a button hold, the ESP32 starts its own Wi-Fi access point. No internet or home Wi-Fi is needed.
+- **Page.** A captive-portal style page asks for the 6-digit code shown on the pump's Pair Device screen. The owner joins the AP on a phone and types it in.
+- **Password.** The AP uses a password, so a passer-by cannot join it and submit a code. Show the password on the e-paper or print it on the case.
+- **After pairing.** When pairing succeeds, Wi-Fi turns off. This saves battery and keeps the reader BLE-only while riding.
+- **No concurrent radios.** A Heltec FAQ says the board cannot run Wi-Fi and BLE at once; that FAQ may refer to another board, so confirm it on the E290. Plan for the setup page and the pump link to run one after the other: Wi-Fi setup first, then Wi-Fi off, then BLE pairing and reading.
+- **Trade-off.** Re-pairing each ride costs a minute at the pump and phone before riding. That is the price of using the Tandem app the rest of the time.
+
 ### Enclosure and mount
 
 - **Mount.** The AMPS-pattern dashboard perch on the owner's [Mako360 handlebar vibration damper](https://xcgear.myshopify.com/products/mako360sr-xcm24wk2sr-stabilizer-ready). The case carries an AMPS base plate. Pattern is believed to be 30 x 38 mm, 4 holes; screw size (M5 or #8-32) is to be confirmed on the perch itself. A separate angle-adjustable plate sets the viewing angle.
@@ -131,6 +143,7 @@ From the Heltec HT-VME290 datasheet Rev 1.0, Table 3.2 (battery at 3.8 V): BLE 1
 ### Open questions
 
 - **Pairing in practice.** If the pump allows one mobile connection (unverified), how does pairing work when the reader is only used while riding? Does the reader re-pair or reconnect on each power-up, does it block the phone when the bike is off, and what happens to the phone's connection during a ride? Phase 1 and the bike reader may be mutually exclusive unless the pump allows two.
+- **Tandem app vs stored pairing.** Does pairing the Tandem app on the pump drop the ESP32's stored pairing, so every ride needs a fresh code? Untested.
 - **Temperature range.** The Heltec product page gives -20 to 70 C operating with 0 to 50 C optimal; the datasheet gives 0 to 50 C. Treat 0 to 50 C as the limit until tested.
 - **AMPS details.** Hole pattern and screw size on the perch.
 - **Real BLE draw and runtime** after power management, from bench measurement.
@@ -145,6 +158,6 @@ Not part of the bike reader: LTE on the ESP32, uploading to Ridgeline, long-term
 1. Phase 2 endpoints in this repo (testable with synthetic data, no pump needed).
 2. Phase 1 fork of ControlX2 pointing at them.
 3. Phase 3 bedside clock.
-4. Phase 4 bridge firmware, starting with a pairing and current-status proof of concept, then the dirt bike reader on the E290.
+4. Phase 4 bridge firmware, starting with a pairing and current-status proof of concept, then the dirt bike reader on the E290. Include the Wi-Fi pairing setup page (access point, password, code form, Wi-Fi off after pairing) in the reader firmware, after the pairing proof of concept works.
 
 The bike reader depends only on phase 4, so it can be built in parallel with 1 to 3 once the board is in hand.
