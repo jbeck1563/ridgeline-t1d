@@ -173,7 +173,7 @@ yet. Snapshots cannot be edited or deleted from the page.
 
 ### Plans
 
-[`docs/live-pump-data-plan.md`](docs/live-pump-data-plan.md) plans live pump and CGM data: a ControlX2 uploader, Nightscout-compatible Ridgeline endpoints, ESP32 displays, a standalone pump bridge and a dirt bike reader. Nothing in it is built yet.
+[`docs/live-pump-data-plan.md`](docs/live-pump-data-plan.md) plans live pump and CGM data: a ControlX2 uploader, Nightscout-compatible Ridgeline endpoints, ESP32 displays, a standalone pump bridge and a dirt bike reader. The dirt bike reader firmware is in [`firmware/dirtbike-reader/`](firmware/dirtbike-reader/README.md), with its protocol investigation in [`docs/dirtbike-reader-protocol.md`](docs/dirtbike-reader-protocol.md); the rest is not built yet.
 
 ### Checks
 
