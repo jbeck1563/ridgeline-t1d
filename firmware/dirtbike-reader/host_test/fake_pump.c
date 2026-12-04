@@ -139,7 +139,7 @@ static void status(fake_pump_t *p, const msg_t *m)
         len = 8;
         break;
     case 0x36: memcpy(c, &p->clock, 4); len = 8; break;
-    case 0x38: c[0] = 4; c[1] = 255; len = 9; break;
+    case 0x38: c[0] = p->arrow ? p->arrow : 4; c[1] = 255; len = 9; break;
     case 0x50: c[0] = 2; c[9] = 3; len = 10; break;
     case 0x20: c[0] = 3; c[2] = 5; len = 4; break;
     case 0x54: c[16] = 0x39; c[17] = 0x30; len = 48; break;

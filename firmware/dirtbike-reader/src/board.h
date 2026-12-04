@@ -2,9 +2,15 @@
 #pragma once
 
 /* E-paper (SSD1680, DEPG0290BNS800F6) */
+#ifdef SIM /* Velxio's panel model only receives SPI on the S3's default FSPI pins */
+#define PIN_EPD_MOSI 11
+#define PIN_EPD_CLK 12
+#define PIN_EPD_CS 10
+#else
 #define PIN_EPD_MOSI 1
 #define PIN_EPD_CLK 2
 #define PIN_EPD_CS 3
+#endif
 #define PIN_EPD_DC 4
 #define PIN_EPD_RST 5
 #define PIN_EPD_BUSY 6
