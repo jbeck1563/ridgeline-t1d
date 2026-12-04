@@ -1,0 +1,96 @@
+#include "power.h"
+
+#include "board.h"
+#include "driver/gpio.h"
+#include "driver/rtc_io.h"
+#include "esp_adc/adc_cali.h"
+#include "esp_adc/adc_cali_scheme.h"
+#include "esp_adc/adc_oneshot.h"
+#include "esp_log.h"
+#include "esp_pm.h"
+#include "esp_sleep.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
+
+static const char *TAG = "power";
+static adc_oneshot_unit_handle_t adc;
+static adc_cali_handle_t cali;
+static adc_channel_t chan;
+static esp_pm_lock_handle_t boost_cpu, boost_sleep;
+
+void power_init(void)
+{
+    gpio_config_t out = {.pin_bit_mask = 1ull << PIN_ADC_CTRL, .mode = GPIO_MODE_OUTPUT};
+    gpio_config(&out);
+    gpio_set_level(PIN_ADC_CTRL, 0);
+    adc_unit_t unit;
+    adc_oneshot_unit_init_cfg_t uc = {.unit_id = ADC_UNIT_1};
+    if (adc_oneshot_io_to_channel(PIN_VBAT_ADC, &unit, &chan) != ESP_OK || adc_oneshot_new_unit(&uc, &adc) != ESP_OK) {
+        ESP_LOGE(TAG, "battery ADC unavailable");
+        adc = NULL;
+        return;
+    }
+    adc_oneshot_chan_cfg_t cc = {.atten = ADC_ATTEN_DB_12, .bitwidth = ADC_BITWIDTH_DEFAULT};
+    adc_oneshot_config_channel(adc, chan, &cc);
+    adc_cali_curve_fitting_config_t cf = {.unit_id = ADC_UNIT_1, .chan = chan, .atten = ADC_ATTEN_DB_12,
+                                          .bitwidth = ADC_BITWIDTH_DEFAULT};
+    if (adc_cali_create_scheme_curve_fitting(&cf, &cali) != ESP_OK)
+        cali = NULL;
+}
+
+int power_vbat_mv(void)
+{
+    if (!adc)
+        return -1;
+    gpio_set_level(PIN_ADC_CTRL, 1); /* enable the divider, wait, sample x16, disable */
+    vTaskDelay(pdMS_TO_TICKS(2));
+    int sum = 0, n = 0;
+    for (int i = 0; i < 16; i++) {
+        int raw, mv;
+        if (adc_oneshot_read(adc, chan, &raw) != ESP_OK)
+            continue;
+        if (cali && adc_cali_raw_to_voltage(cali, raw, &mv) == ESP_OK)
+            sum += mv;
+        else
+            sum += raw * 3100 / 4095;
+        n++;
+    }
+    gpio_set_level(PIN_ADC_CTRL, 0);
+    return n ? (int)(sum / n * VBAT_SCALE) : -1;
+}
+
+void power_riding(void)
+{
+    /* 40-80 MHz (the BLE driver holds 80 while the radio works); 240 only while power_boost() is on */
+    esp_pm_config_t pm = {.max_freq_mhz = 240, .min_freq_mhz = 40, .light_sleep_enable = true};
+    esp_err_t e = esp_pm_configure(&pm);
+    if (e != ESP_OK)
+        ESP_LOGW(TAG, "esp_pm_configure: %s", esp_err_to_name(e));
+    esp_pm_lock_create(ESP_PM_CPU_FREQ_MAX, 0, "jpake", &boost_cpu);
+    esp_pm_lock_create(ESP_PM_NO_LIGHT_SLEEP, 0, "jpake", &boost_sleep);
+}
+
+void power_boost(bool on)
+{
+    static bool held;
+    if (!boost_cpu || on == held)
+        return;
+    held = on;
+    if (on) {
+        esp_pm_lock_acquire(boost_cpu);
+        esp_pm_lock_acquire(boost_sleep);
+    } else {
+        esp_pm_lock_release(boost_cpu);
+        esp_pm_lock_release(boost_sleep);
+    }
+}
+
+void power_deep_sleep(int seconds)
+{
+    if (seconds > 0)
+        esp_sleep_enable_timer_wakeup((uint64_t)seconds * 1000000ull);
+    rtc_gpio_pullup_en(PIN_BUTTON);
+    esp_sleep_enable_ext0_wakeup(PIN_BUTTON, 0);
+    ESP_LOGW(TAG, "deep sleep (%d s)", seconds);
+    esp_deep_sleep_start();
+}
