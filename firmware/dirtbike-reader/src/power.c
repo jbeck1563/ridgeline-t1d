@@ -38,6 +38,10 @@ void power_init(void)
         cali = NULL;
 }
 
+#ifdef SIM
+int sim_vbat_mv = 3900; /* the simulator's ADC reads 0; sim_pump.c sets the demo value */
+int power_vbat_mv(void) { return sim_vbat_mv; }
+#else
 int power_vbat_mv(void)
 {
     if (!adc)
@@ -58,6 +62,7 @@ int power_vbat_mv(void)
     gpio_set_level(PIN_ADC_CTRL, 0);
     return n ? (int)(sum / n * VBAT_SCALE) : -1;
 }
+#endif
 
 void power_riding(void)
 {

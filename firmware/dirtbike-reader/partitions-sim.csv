@@ -1,0 +1,6 @@
+# e290-sim only: the 4 MB flash of the Velxio simulator. No spare OTA slot.
+# Name,     Type, SubType,  Offset,   Size
+nvs,        data, nvs,      0x9000,   0x10000
+phy_init,   data, phy,      0x1b000,  0x1000
+factory,    app,  factory,  0x20000,  0x300000
+coredump,   data, coredump, 0x320000, 0x10000

@@ -88,9 +88,11 @@ void display_start(void)
 {
     lock = xSemaphoreCreateMutex();
     done = xSemaphoreCreateBinary();
+#ifndef SIM /* Velxio's S3 never sets the sensor's ready bit, so a read would spin forever: stay at 20 C */
     temperature_sensor_config_t tc = TEMPERATURE_SENSOR_CONFIG_DEFAULT(-10, 80);
     if (temperature_sensor_install(&tc, &tsens) == ESP_OK)
         temperature_sensor_enable(tsens);
+#endif
     epd_init();
     xTaskCreate(run, "display", 6144, NULL, 4, &task);
 }

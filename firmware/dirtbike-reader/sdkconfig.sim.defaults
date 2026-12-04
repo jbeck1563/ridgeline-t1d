@@ -1,0 +1,5 @@
+# e290-sim only (platformio.ini), applied after sdkconfig.defaults: the Velxio simulator's
+# ESP32-S3 has a fixed 4 MB flash and reads it in DIO mode.
+CONFIG_ESPTOOLPY_FLASHSIZE_4MB=y
+CONFIG_ESPTOOLPY_FLASHMODE_DIO=y
+CONFIG_PARTITION_TABLE_CUSTOM_FILENAME="partitions-sim.csv"

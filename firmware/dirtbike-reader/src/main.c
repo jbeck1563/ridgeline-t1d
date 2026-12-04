@@ -54,6 +54,9 @@ void app_main(void)
         power_deep_sleep(LOWBATT_RECHECK_S);
     }
 
+#ifdef SIM
+    ride_run(NULL, NULL); /* sim_pump.c: no radios, the fake pump in place of the link */
+#endif
     pairing_t p;
     bool paired = store_load_pairing(&p);
     char code[7];

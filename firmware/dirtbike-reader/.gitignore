@@ -4,3 +4,5 @@ host_test/build/
 sdkconfig
 sdkconfig.old
 sdkconfig.e290
+sdkconfig.e290-sim
+e290-sim.bin

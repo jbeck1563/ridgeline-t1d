@@ -11,8 +11,9 @@ The specification is the protocol investigation in [`docs/dirtbike-reader-protoc
 | Path | What |
 | --- | --- |
 | `components/core/` | Portable C, built for the ESP32 and for the host tests: framing and CRC (`proto.c`), the EC-JPAKE client on mbedTLS (`jpake.c`), one pump connection after encryption: login, status schedule, timeouts, ErrorResponse handling (`session.c`), staleness rules and the ride buffer (`view.c`), screen drawing (`render.c`), backoff and rate limits (`policy.c`). |
-| `src/` | ESP-IDF application: boot order (`main.c`), NimBLE central and link supervisor (`ble.c`), SSD1680 e-paper driver (`epd.c`) and refresh policy (`display.c`), battery and sleep (`power.c`), NVS and RTC storage (`store.c`), Wi-Fi setup page (`setup.c`), pins and tunables (`board.h`). |
+| `src/` | ESP-IDF application: boot order (`main.c`), NimBLE central and link supervisor (`ble.c`), SSD1680 e-paper driver (`epd.c`) and refresh policy (`display.c`), battery and sleep (`power.c`), NVS and RTC storage (`store.c`), Wi-Fi setup page (`setup.c`), pins and tunables (`board.h`), the simulator's fake-pump riding mode (`sim_pump.c`). |
 | `host_test/` | Host test suite (report milestone M0) and tools. |
+| `velxio/` | The Velxio simulator project (README "Simulator"). |
 
 ## Build
 
@@ -29,6 +30,38 @@ pio device monitor                # logs, 115200 baud
 `sdkconfig.defaults` turns on what ESP-IDF leaves off: `CONFIG_MBEDTLS_ECJPAKE_C`, `CONFIG_MBEDTLS_HKDF_C`, NimBLE bond persistence, MTU 185, the watchdogs, brown-out detection at 2.67 V, a core dump partition, and power management with BLE modem sleep on the main crystal. Delete `sdkconfig.e290` after changing `sdkconfig.defaults` so the change takes effect.
 
 Plain ESP-IDF works too: `idf.py set-target esp32s3 && idf.py build` (the `src/` folder is the main component).
+
+## Simulator (Velxio)
+
+`pio run -e e290-sim` builds the reader for the [Velxio](https://github.com/davidmonterocrespo24/velxio) simulator, to see the screens without the board or a pump. It is not for the real board. It differs from `e290` only under `SIM`:
+
+- 4 MB flash in DIO mode with no spare OTA slot (`partitions-sim.csv`, `sdkconfig.sim.defaults`): Velxio's ESP32-S3 has a fixed 4 MB flash.
+- The panel on the S3's default FSPI pins (MOSI 11, SCK 12, CS 10); Velxio's panel sees nothing on GPIO 1-3.
+- `src/sim_pump.c` instead of `src/ble.c`: no radio. The real session code logs in (rounds 3 and 4) to the host tests' fake pump in process, and the real view and render code draw the screen. A clock 30 times faster than real time runs a 2-minute cycle: readings with the ride graph and trend arrow (0-40 s), the pump out of range until the value goes OLD and then to dashes (40-85 s), readings with the battery at 3.50 V, `LOW BATT` (85-120 s).
+- Three Velxio limits worked around in `epd.c` and `display.c`:
+  - Its S3 SPI model sends only the 64-byte CPU buffer and never sets `SPI_TRANS_DONE`, so ESP-IDF's `spi_device_polling_transmit()` never returns, with DMA or without. The SIM build writes the buffer registers itself and drives CS as a GPIO.
+  - The chip temperature sensor never becomes ready, so `temperature_sensor_get_celsius()` spins forever. The SIM build does not install it (20 °C).
+  - The panel decoder reads an uploaded waveform (`0x32`) as an inverted greyscale panel, so the SIM build uses full refreshes only.
+
+The battery reading is a fixed value from the demo cycle. Bluetooth pairing, the Wi-Fi setup page and deep sleep are not simulated. A short press of the button still forces a full refresh.
+
+To run it:
+
+```sh
+cd firmware/dirtbike-reader
+pio run -e e290-sim
+python3 ~/.platformio/packages/tool-esptoolpy/esptool.py --chip esp32s3 merge_bin -o e290-sim.bin \
+  --flash_mode dio --flash_size 4MB 0x0 .pio/build/e290-sim/bootloader.bin \
+  0x8000 .pio/build/e290-sim/partitions.bin 0x20000 .pio/build/e290-sim/firmware.bin
+docker run -d --name velxio -p 127.0.0.1:3080:80 -v velxio-data:/app/data -v velxio-build:/var/lib/velxio-build \
+  ghcr.io/davidmonterocrespo24/velxio:master   # once; then: docker start velxio
+```
+
+Bind it to `127.0.0.1` only: the image has no login. Open http://127.0.0.1:3080/editor, then:
+
+1. **Open project**: a zip of `velxio/diagram.json` (an ESP32-S3, the 2.9 in SSD1680 panel and the button on GPIO 21).
+2. **Upload firmware**: `e290-sim.bin`.
+3. **Run**, and open **Serial** for the log (`sim: demo: ...`).
 
 ## Host tests
 

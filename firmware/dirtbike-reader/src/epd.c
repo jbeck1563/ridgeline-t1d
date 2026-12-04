@@ -53,12 +53,46 @@ void epd_init(void)
     ESP_ERROR_CHECK(spi_bus_add_device(SPI2_HOST, &dev, &spi));
 }
 
+#ifdef SIM
+#include "soc/spi_struct.h"
+
+/* Velxio's S3 SPI model sends only the 64-byte CPU buffer on SPI_USR and never sets
+ * SPI_TRANS_DONE, so spi_device_polling_transmit() never returns, with DMA or without.
+ * Drive the buffer by hand, as the Arduino SPI library does; the bus set-up above stays. */
+static void tx(int dc, const uint8_t *d, size_t n)
+{
+    static bool cs_gpio;
+    if (!cs_gpio) { /* the panel model sees CS only as a GPIO, as the Arduino sketches drive it */
+        gpio_config_t cs = {.pin_bit_mask = 1ull << PIN_EPD_CS, .mode = GPIO_MODE_OUTPUT};
+        gpio_config(&cs);
+        GPSPI2.misc.cs0_dis = 1;
+        cs_gpio = true;
+    }
+    gpio_set_level(PIN_EPD_DC, dc);
+    gpio_set_level(PIN_EPD_CS, 0);
+    GPSPI2.user.usr_mosi = 1;
+    GPSPI2.user.usr_miso = 0;
+    for (size_t o = 0; o < n; o += 64) {
+        size_t k = n - o < 64 ? n - o : 64;
+        uint32_t w[16] = {0};
+        memcpy(w, d + o, k);
+        for (size_t i = 0; i < (k + 3) / 4; i++)
+            GPSPI2.data_buf[i] = w[i];
+        GPSPI2.ms_dlen.ms_data_bitlen = k * 8 - 1;
+        GPSPI2.cmd.usr = 1;
+        while (GPSPI2.cmd.usr) {
+        }
+    }
+    gpio_set_level(PIN_EPD_CS, 1);
+}
+#else
 static void tx(int dc, const uint8_t *d, size_t n)
 {
     gpio_set_level(PIN_EPD_DC, dc);
     spi_transaction_t t = {.length = n * 8, .tx_buffer = d};
     spi_device_polling_transmit(spi, &t);
 }
+#endif
 
 static void cmd(uint8_t c, const uint8_t *data, size_t n)
 {
@@ -109,6 +143,9 @@ static void write_ram(uint8_t which, const uint8_t *ram)
 bool epd_show(const fb_t *fb, const fb_t *prev, bool full)
 {
     static uint8_t ram[ROW_BYTES * ROWS];
+#ifdef SIM /* Velxio reads an uploaded LUT (0x32) as an inverted greyscale panel: full refreshes only */
+    full = true;
+#endif
     gpio_set_level(PIN_VEXT, 1);
     vTaskDelay(pdMS_TO_TICKS(10));
     gpio_set_level(PIN_EPD_RST, 0);
