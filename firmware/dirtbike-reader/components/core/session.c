@@ -21,6 +21,8 @@ static int send_req(session_t *s, enum req r, const uint8_t *cargo, size_t len, 
     if (req_encode(r, tx, cargo, len, &p) || s->io.write(s->io.u, &p))
         return -1;
     s->sent_map[tx >> 5] |= 1u << (tx & 31);
+    uint8_t old = (uint8_t)(tx + 128); /* forget sends 128 ago, so the map never fills after a txId wrap */
+    s->sent_map[old >> 5] &= ~(1u << (old & 31));
     s->busy = true;
     s->inflight = r;
     s->inflight_txid = tx;
@@ -161,9 +163,9 @@ enum sess_result session_notify(session_t *s, enum chr chr, const uint8_t *pkt, 
         char b[48];
         snprintf(b, sizeof b, "ErrorResponse %u to %s", e.error_code, REQ_INFO[s->inflight].name);
         logf_(s, b);
-        if (e.error_code == 9)
-            return SESS_DROP_BAD_SECRET;
-        if (!s->authed)
+        if (!s->authed) /* 9 = invalid authentication: the stored secret or the code is wrong */
+            return e.error_code == 9 ? SESS_DROP_BAD_SECRET : SESS_DROP_ERROR;
+        if (e.error_code == 9) /* after login: reconnect; round 4 then proves or disproves the secret */
             return SESS_DROP_ERROR;
         s->disabled[s->inflight] = true; /* drop that request type for this session */
         return SESS_RUN;

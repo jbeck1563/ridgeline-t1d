@@ -56,8 +56,8 @@ typedef struct {
 static QueueHandle_t evq;
 static void post(const ev_t *e)
 {
-    if (xQueueSend(evq, e, 0) != pdTRUE)
-        ESP_LOGW(TAG, "event queue full, dropped type %d", e->type);
+    if (xQueueSend(evq, e, e->type == EV_ADV ? 0 : pdMS_TO_TICKS(200)) != pdTRUE)
+        ESP_LOGE(TAG, "event queue full, dropped type %d", e->type); /* step timeouts recover */
 }
 static void post_simple(uint8_t type, int status)
 {
@@ -83,6 +83,8 @@ static struct {
     bool have_code;
     /* discovery results (written by the host task before EV_DISC_DONE) */
     uint16_t svc_start, svc_end, h_val[CHR_COUNT], h_cccd[CHR_COUNT];
+    uint16_t chr_vals[24]; /* every characteristic value handle in the service, to map CCCDs */
+    int n_chr;
     int subscribe_next;
     /* writes, one in flight */
     struct { uint16_t h; uint8_t len; uint8_t d[PKT_MAX]; } txq[24];
@@ -166,6 +168,7 @@ static int gap_cb(struct ble_gap_event *event, void *arg)
     case BLE_GAP_EVENT_DISCONNECT:
         e.type = EV_DISCONNECTED;
         e.status = event->disconnect.reason;
+        e.conn = event->disconnect.conn.conn_handle;
         post(&e);
         return 0;
     case BLE_GAP_EVENT_ENC_CHANGE:
@@ -228,10 +231,16 @@ static int dsc_cb(uint16_t conn, const struct ble_gatt_error *err, uint16_t chr_
         post_simple(EV_DISC_DONE, err->status);
         return 0;
     }
-    if (ble_uuid_u16(&dsc->uuid.u) == BLE_GATT_DSC_CLT_CFG_UUID16)
-        for (int c = 0; c < CHR_COUNT; c++)
-            if (used_chr(c) && S.h_val[c] == chr_val)
-                S.h_cccd[c] = dsc->handle;
+    (void)chr_val; /* disc_all_dscs over the service passes the range start here, not the owner */
+    if (ble_uuid_u16(&dsc->uuid.u) != BLE_GATT_DSC_CLT_CFG_UUID16)
+        return 0;
+    uint16_t owner = 0; /* a descriptor belongs to the nearest characteristic value before it */
+    for (int i = 0; i < S.n_chr; i++)
+        if (S.chr_vals[i] < dsc->handle && S.chr_vals[i] > owner)
+            owner = S.chr_vals[i];
+    for (int c = 0; c < CHR_COUNT; c++)
+        if (used_chr(c) && owner && S.h_val[c] == owner)
+            S.h_cccd[c] = dsc->handle;
     return 0;
 }
 
@@ -247,6 +256,8 @@ static int chr_cb(uint16_t conn, const struct ble_gatt_error *err, const struct 
         post_simple(EV_DISC_DONE, err->status);
         return 0;
     }
+    if (S.n_chr < (int)(sizeof S.chr_vals / sizeof S.chr_vals[0]))
+        S.chr_vals[S.n_chr++] = chr->val_handle;
     for (int c = 0; c < CHR_COUNT; c++)
         if (used_chr(c) && ble_uuid_cmp(&chr->uuid.u, &CHR_UUID[c].u) == 0)
             S.h_val[c] = chr->val_handle;
@@ -309,10 +320,13 @@ static void stack_start(void)
 static void stack_restart(void)
 {
     ESP_LOGW(TAG, "BLE stack deinit/reinit");
-    if (nimble_port_stop() == 0)
-        nimble_port_deinit();
+    if (nimble_port_stop() != 0) { /* a live host cannot be re-initialised: restart cleanly */
+        display_message("NO DATA", "RESTARTING", NULL);
+        esp_restart();
+    }
+    nimble_port_deinit();
     xQueueReset(evq);
-    set_state(ST_WAIT_SYNC, 0);
+    set_state(ST_WAIT_SYNC, now_ms() + SYNC_TIMEOUT_MS);
     stack_start();
 }
 
@@ -421,6 +435,8 @@ static void teardown(int64_t now, const char *why)
         set_state(ST_TERMINATING, now + 3000);
         return;
     }
+    if (S.st == ST_CONNECTING)
+        ble_gap_conn_cancel();
     link_lost(now);
 }
 
@@ -430,6 +446,8 @@ static void begin_session(int64_t now)
     if (S.have_code)
         power_boost(true);
     if (session_start(&S.sess, &io, &S.pump, S.have_code ? S.code : NULL, S.have_secret ? S.pair.secret : NULL, now)) {
+        session_end(&S.sess);
+        power_boost(false);
         teardown(now, "session start failed");
         return;
     }
@@ -471,7 +489,8 @@ static void on_session_result(enum sess_result r, int64_t now)
             ESP_LOGI(TAG, "paired with %02x:%02x:%02x:%02x:%02x:%02x (id type %d)", d.peer_id_addr.val[5],
                      d.peer_id_addr.val[4], d.peer_id_addr.val[3], d.peer_id_addr.val[2], d.peer_id_addr.val[1],
                      d.peer_id_addr.val[0], d.peer_id_addr.type);
-        store_save_pairing(&S.pair);
+        if (!store_save_pairing(&S.pair)) /* works until power-off; then pair again */
+            S.problem = LP_PAIRING_PROBLEM;
         S.have_secret = true;
         S.have_code = false;
         memset(S.code, 0, sizeof S.code);
@@ -528,7 +547,7 @@ static void handle(const ev_t *e, int64_t now)
         return;
     case EV_RESET:
         link_lost(now);
-        set_state(ST_WAIT_SYNC, 0);
+        set_state(ST_WAIT_SYNC, now + SYNC_TIMEOUT_MS);
         return;
     case EV_ADV:
         S.last_seen = now;
@@ -542,6 +561,8 @@ static void handle(const ev_t *e, int64_t now)
             set_state(ST_IDLE, 0);
             return;
         }
+        if (S.have_secret && ble_addr_cmp(&e->addr, &S.target) != 0)
+            return; /* paired: only the stored pump (the host-task filter is the first check) */
         ble_gap_disc_cancel();
         S.target = e->addr;
         {
@@ -564,8 +585,11 @@ static void handle(const ev_t *e, int64_t now)
             start_scan(now);
         return;
     case EV_CONNECTED:
-        if (S.st != ST_CONNECTING)
+        if (S.st != ST_CONNECTING) {
+            if (!e->status) /* connected after we gave up: close it, never leave it unmanaged */
+                ble_gap_terminate(e->conn, BLE_ERR_REM_USER_CONN_TERM);
             return;
+        }
         if (e->status) {
             ESP_LOGW(TAG, "connect failed %d", e->status);
             link_lost(now);
@@ -575,6 +599,7 @@ static void handle(const ev_t *e, int64_t now)
         memset(S.h_val, 0, sizeof S.h_val);
         memset(S.h_cccd, 0, sizeof S.h_cccd);
         S.svc_start = S.svc_end = 0;
+        S.n_chr = 0;
         if (ble_gattc_exchange_mtu(S.conn, mtu_cb, NULL)) /* request 185 (sdkconfig) */
             teardown(now, "mtu");
         else
@@ -653,6 +678,8 @@ static void handle(const ev_t *e, int64_t now)
         return;
     case EV_DISCONNECTED:
         ESP_LOGW(TAG, "disconnected, reason 0x%x", e->status);
+        if (e->conn != S.conn)
+            return; /* an old link we already gave up on */
         link_lost(now);
         return;
     }
@@ -664,6 +691,11 @@ static void supervise(int64_t now)
         switch (S.st) {
         case ST_BACKOFF: start_scan(now); break;
         case ST_TERMINATING: link_lost(now); break; /* never got the disconnect event */
+        case ST_WAIT_SYNC: /* the controller never synced: only a restart helps */
+            ESP_LOGE(TAG, "no BLE host sync: restart");
+            display_message("NO DATA", "RESTARTING", NULL);
+            esp_restart();
+            break;
         default: teardown(now, "step timeout"); break;
         }
     }
@@ -736,6 +768,7 @@ void ride_run(const pairing_t *pairing, const char *code)
     evq = xQueueCreate(24, sizeof(ev_t));
     power_riding();
     stack_start();
+    set_state(ST_WAIT_SYNC, now_ms() + SYNC_TIMEOUT_MS);
     esp_task_wdt_add(NULL);
 
     gpio_config_t btn = {.pin_bit_mask = 1ull << PIN_BUTTON, .mode = GPIO_MODE_INPUT, .pull_up_en = 1};

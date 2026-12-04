@@ -529,6 +529,36 @@ static void test_session(void)
     CHECK(session_notify(&s, CHR_AUTHORIZATION, foreign, sizeof foreign, now) == SESS_DROP_OTHER_APP);
     session_end(&s);
     pump_free(&pump);
+
+    /* ErrorResponse 9 to a status read after login: reconnect, keep the secret. */
+    pump_init(&pump, code, secret);
+    pump.err_opcode = 0x22;
+    pump.err_code = 9;
+    r = run(&s, &pump, &d, NULL, secret, &now, now + 5000, &paired);
+    CHECK(r == SESS_DROP_ERROR);
+    pump_free(&pump);
+
+    /* After 300 requests (txId wrapped) a foreign txId is still detected. */
+    pump_init(&pump, code, secret);
+    r = run(&s, &pump, &d, NULL, secret, &now, now + 3000, &paired);
+    CHECK(r == SESS_RUN && s.authed);
+    for (int i = 0; i < 300 && r == SESS_RUN; i++) {
+        s.pending |= 1u << REQ_EGV;
+        now += MIN_GAP_MS;
+        r = session_tick(&s, now);
+        for (int k = 0; k < pump.nout && r == SESS_RUN; k++)
+            r = session_notify(&s, pump.out[k].chr, pump.out[k].d, pump.out[k].n, now);
+        pump.nout = 0;
+    }
+    CHECK(r == SESS_RUN && pump.requests[0x22] > 256);
+    uint8_t fx = (uint8_t)(s.txid + 5); /* 5 ahead of the next txId: last sent 251 requests ago */
+    uint8_t foreign2[] = {0x00, fx, 0x23, fx, 0x00, 0, 0};
+    c = crc16(foreign2 + 2, 3);
+    foreign2[5] = (uint8_t)c;
+    foreign2[6] = (uint8_t)(c >> 8);
+    CHECK(session_notify(&s, CHR_CURRENT_STATUS, foreign2, sizeof foreign2, now) == SESS_DROP_OTHER_APP);
+    session_end(&s);
+    pump_free(&pump);
 }
 
 static void test_policy(void)

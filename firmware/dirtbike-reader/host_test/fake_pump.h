@@ -30,7 +30,8 @@ typedef struct {
     int short_rounds;  /* server rounds that came out short (for the log) */
     bool err9_on_bad;  /* answer a bad step-4 digest with ErrorResponse 9 */
     bool silent;       /* drop every request (out of range / drop_response) */
-    uint32_t err_opcode; /* answer this CURRENT_STATUS opcode with ErrorResponse 6 (0 = none) */
+    uint32_t err_opcode; /* answer this CURRENT_STATUS opcode with ErrorResponse err_code (0 = none) */
+    uint8_t err_code;    /* 0 means 6 (bad opcode) */
     uint32_t clock;    /* pump clock (s since 2008) */
     uint16_t mgdl;
     uint32_t reading_time;

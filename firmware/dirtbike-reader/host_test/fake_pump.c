@@ -125,7 +125,7 @@ static void status(fake_pump_t *p, const msg_t *m)
     if (!p->authed)
         return;
     if (m->opcode == p->err_opcode) {
-        uint8_t e[2] = {m->opcode, 6};
+        uint8_t e[2] = {m->opcode, p->err_code ? p->err_code : 6};
         notify(p, CHR_CURRENT_STATUS, OP_ERROR_RESPONSE, m->txid, e, 2);
         return;
     }
