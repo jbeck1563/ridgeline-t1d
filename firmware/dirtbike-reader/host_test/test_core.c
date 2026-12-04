@@ -343,6 +343,7 @@ static int io_qe(void *u)
 }
 
 static uint8_t g_secret[32]; /* the secret a run paired with */
+static int g_write_retries; /* the last run's short-scalar rewrites (session_end wipes jp) */
 
 /* Run a connection until it ends or `until_ms` passes; returns the final session result. */
 static enum sess_result run(session_t *s, fake_pump_t *pump, pump_data_t *d, const char *code,
@@ -372,6 +373,7 @@ static enum sess_result run(session_t *s, fake_pump_t *pump, pump_data_t *d, con
         if (r != SESS_RUN)
             break;
     }
+    g_write_retries = s->jp.write_retries;
     session_end(s);
     return r;
 }
@@ -402,7 +404,7 @@ static void test_handshakes(int count)
         bool paired;
         /* stop as soon as auth completes: 2 s is ample for the five exchanges */
         enum sess_result r = run(&s, &pump, &d, code, NULL, &now, 2000, &paired);
-        retries += s.jp.write_retries;
+        retries += g_write_retries;
         short_srv += pump.short_rounds;
         if (r == SESS_RUN && paired && pump.authed && memcmp(pump.secret, g_secret, 32) == 0)
             ok++;
@@ -413,6 +415,7 @@ static void test_handshakes(int count)
     printf("handshakes: %d/%d ok, client short-scalar rewrites %d, short server rounds %d\n", ok, count, retries,
            short_srv);
     CHECK(ok == count);
+    CHECK(count < 1000 || retries > 0); /* ~0.7 % of client rounds come out short: the rewrite path ran */
 }
 
 static void test_session(void)

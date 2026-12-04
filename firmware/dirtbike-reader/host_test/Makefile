@@ -17,7 +17,9 @@ CORE_SRC := $(wildcard $(CORE)/*.c)
 .PHONY: test clean
 test: $(BUILD)/test_core
 	@mkdir -p $(BUILD)/screens
-	$(BUILD)/test_core $(BUILD)/screens
+	# No allocation stacks: with them, ASan's stack depot makes each handshake slower than the last
+	# (2,000 would take days); bounds, use-after-free and leak checks stay on.
+	ASAN_OPTIONS=malloc_context_size=0 $(BUILD)/test_core $(BUILD)/screens
 	python3 -I tools/crosscheck.py $(BUILD)/test_core
 
 $(BUILD)/mbedtls/%.o: $(MBEDTLS)/library/%.c mbedtls_host_config.h
