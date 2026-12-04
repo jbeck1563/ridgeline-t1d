@@ -2,7 +2,7 @@
 
 How live t:slim X2 pump and CGM data gets from the pump to Ridgeline T1D and to ESP32 devices.
 
-**This repo is the development hub for the plan:** this document, the Ridgeline endpoints (phase 2) and the ESP32 firmware (a future `firmware/` folder). Changes to the ControlX2 uploader live in a fork of [jwoglom/controlX2](https://github.com/jwoglom/controlX2), not here. This task adds the plan only: no code, endpoints, `firmware/` folder or fork exists yet.
+**This repo is the development hub for the plan:** this document, the Ridgeline endpoints (phase 2) and the ESP32 firmware (`firmware/`). Changes to the ControlX2 uploader live in a fork of [jwoglom/controlX2](https://github.com/jwoglom/controlX2), not here. The dirt bike reader firmware is in [`firmware/dirtbike-reader/`](../firmware/dirtbike-reader/README.md); the phase 1 to 3 endpoints and the fork do not exist yet.
 
 ## Starting point
 
@@ -81,9 +81,7 @@ This is the primary device path for the dirt bike reader below: local, direct to
 
 Open questions:
 
-- Does the ESP32 toolchain support EC-JPAKE? ESP-IDF mbedTLS `ecjpake` support is unverified. If it is missing, options are enabling it in the mbedTLS build or porting the J-PAKE exchange.
-- Which PumpX2 messages are needed for a read-only current-status screen, and how much of PumpX2's message signing and session handling must be ported.
-- Confirm against PumpX2 source which pump firmware versions use EC-JPAKE; 7.10.2 does (owner-confirmed).
+Answered by the protocol investigation, [`docs/dirtbike-reader-protocol.md`](dirtbike-reader-protocol.md): ESP-IDF 5.5's mbedTLS has EC-JPAKE behind `CONFIG_MBEDTLS_ECJPAKE_C` (section 2.6, 5.1); the read-only screen needs the JPAKE login and a handful of unsigned CURRENT_STATUS requests, with no message signing (section 3); 6-digit pumps use JPAKE (section 10 #14). Its section 11 lists what only the real pump can answer.
 
 ## Dirt bike reader (lead ESP32 project)
 
@@ -159,6 +157,6 @@ Not part of the bike reader: LTE on the ESP32, uploading to Ridgeline, long-term
 1. Phase 2 endpoints in this repo (testable with synthetic data, no pump needed).
 2. Phase 1 fork of ControlX2 pointing at them.
 3. Phase 3 bedside clock.
-4. Phase 4 bridge firmware, starting with a pairing and current-status proof of concept, then the dirt bike reader on the E290. Include the Wi-Fi pairing setup page (access point, password, code form, Wi-Fi off after pairing) in the reader firmware, after the pairing proof of concept works.
+4. Phase 4 bridge firmware: the dirt bike reader on the E290, built in [`firmware/dirtbike-reader/`](../firmware/dirtbike-reader/README.md) from the milestones in [`docs/dirtbike-reader-protocol.md`](dirtbike-reader-protocol.md) section 9. M0 (host protocol core and tests), M5 (display and staleness) and M7 (Wi-Fi setup page) are built; M1 to M4, M6 and M8 are bench work once the board arrives and the owner brings the pump (the README lists the checks).
 
 The bike reader depends only on phase 4, so it can be built in parallel with 1 to 3 once the board is in hand.
