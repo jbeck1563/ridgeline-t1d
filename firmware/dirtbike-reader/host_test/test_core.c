@@ -574,6 +574,27 @@ static void test_policy(void)
     CHECK(!ratelim_take(&r, 3000, 3, ten_min));
     CHECK(ratelim_count(&r, 3000, ten_min) == 3);
     CHECK(ratelim_take(&r, 600001, 3, ten_min)); /* the first attempt has aged out */
+
+    /* Button: the press edge, then the off hold once at OFF_HOLD_MS. */
+    button_t b = {0};
+    CHECK(button_update(&b, true, 0, OFF_HOLD_MS) == BTN_NONE); /* down since boot (the wake press) */
+    CHECK(button_update(&b, true, 5000, OFF_HOLD_MS) == BTN_NONE);
+    CHECK(button_update(&b, false, 5100, OFF_HOLD_MS) == BTN_NONE);
+    CHECK(button_update(&b, true, 6000, OFF_HOLD_MS) == BTN_PRESS);
+    CHECK(button_update(&b, true, 6000 + OFF_HOLD_MS - 1, OFF_HOLD_MS) == BTN_NONE);
+    CHECK(button_update(&b, false, 6000 + OFF_HOLD_MS - 1, OFF_HOLD_MS) == BTN_NONE); /* short press */
+    CHECK(button_update(&b, true, 20000, OFF_HOLD_MS) == BTN_PRESS);
+    CHECK(button_update(&b, true, 21000, OFF_HOLD_MS) == BTN_NONE);
+    CHECK(button_update(&b, true, 20000 + OFF_HOLD_MS, OFF_HOLD_MS) == BTN_HOLD);
+    CHECK(button_update(&b, true, 30000, OFF_HOLD_MS) == BTN_NONE); /* once per hold */
+    CHECK(OFF_HOLD_MS == 3000);
+
+    /* Auto-off: 3 hours without a pump link, from boot or the last drop. */
+    int64_t t0 = 5000000, three_h = 3LL * 3600 * 1000;
+    CHECK(AUTO_OFF_MS == three_h);
+    CHECK(!auto_off_due(false, t0, t0 + three_h - 1));
+    CHECK(auto_off_due(false, t0, t0 + three_h));
+    CHECK(!auto_off_due(true, t0, t0 + 2 * three_h)); /* link up: never */
 }
 
 /* ---- staleness table (report 7.2) with a fake clock --------------------------------------- */
@@ -754,6 +775,10 @@ static void test_screens(const char *dir)
         pbm(dir, "boot_no_data", &fb);
         render_message(&fb, "OFF - BATTERY", "CHARGE ME", "3.41 V");
         pbm(dir, "off_battery", &fb);
+        render_message(&fb, "OFF", "PRESS BUTTON", NULL); /* power_off() */
+        pbm(dir, "off", &fb);
+        render_message(&fb, "OFF", "PRESS BUTTON", "NO PUMP 3 HOURS");
+        pbm(dir, "off_no_pump", &fb);
         render_message(&fb, "SETUP WIFI", "WIFI DIRTBIKE-3F2A", "PASS 48213977");
         pbm(dir, "setup", &fb);
         render_message(&fb, "PAIRING", "JPAKE 2/4", "KEEP PUMP CLOSE");

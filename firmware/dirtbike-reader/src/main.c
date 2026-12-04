@@ -5,7 +5,9 @@
 #include "board.h"
 #include "display.h"
 #include "driver/gpio.h"
+#include "driver/rtc_io.h"
 #include "esp_log.h"
+#include "esp_sleep.h"
 #include "esp_system.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
@@ -33,6 +35,9 @@ void app_main(void)
     power_init();
     int mv = power_vbat_mv();
     esp_reset_reason_t rr = esp_reset_reason();
+    esp_sleep_wakeup_cause_t wake = esp_sleep_get_wakeup_cause();
+    if (wake != ESP_SLEEP_WAKEUP_UNDEFINED) /* the ext0 pad stays an RTC IO after deep sleep */
+        rtc_gpio_deinit(PIN_BUTTON);
 
     /* Asleep for low battery: the screen still says OFF - BATTERY; go back to sleep until the
      * cell recovers above the hysteresis threshold (no boot loop on a cold cell). */
@@ -61,7 +66,8 @@ void app_main(void)
     bool paired = store_load_pairing(&p);
     char code[7];
     bool have_code = rtc_take_code(code);
-    if (button_held() || (!paired && !have_code))
+    /* The press that woke the reader from OFF is not a setup hold: setup needs a power-on. */
+    if ((wake != ESP_SLEEP_WAKEUP_EXT0 && button_held()) || (!paired && !have_code))
         setup_run();
     ride_run(paired ? &p : NULL, have_code ? code : NULL);
 }

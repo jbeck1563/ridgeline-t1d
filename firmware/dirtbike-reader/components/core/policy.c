@@ -29,3 +29,29 @@ bool ratelim_take(ratelim_t *r, int64_t now, int max, int64_t window)
     r->t[r->n++] = now;
     return true;
 }
+
+enum button_ev button_update(button_t *b, bool down, int64_t now, int64_t hold_ms)
+{
+    if (!down) {
+        b->armed = true;
+        b->down = b->fired = false;
+        return BTN_NONE;
+    }
+    if (!b->armed)
+        return BTN_NONE;
+    if (!b->down) {
+        b->down = true;
+        b->since = now;
+        return BTN_PRESS;
+    }
+    if (!b->fired && now - b->since >= hold_ms) {
+        b->fired = true;
+        return BTN_HOLD;
+    }
+    return BTN_NONE;
+}
+
+bool auto_off_due(bool link_up, int64_t link_down_since, int64_t now)
+{
+    return !link_up && now - link_down_since >= AUTO_OFF_MS;
+}

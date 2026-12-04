@@ -731,14 +731,19 @@ static void supervise(int64_t now)
 }
 
 /* ---- screen, battery, button ---- */
-static void controlled_stop_lowbatt(int mv)
+static void end_link(void)
 {
-    char v[16];
-    snprintf(v, sizeof v, "%d.%02d V", mv / 1000, mv % 1000 / 10);
     if (S.conn != BLE_HS_CONN_HANDLE_NONE) { /* clean link termination first (ControlX2 9d9510678c) */
         ble_gap_terminate(S.conn, BLE_ERR_REM_USER_CONN_TERM);
         vTaskDelay(pdMS_TO_TICKS(500));
     }
+}
+
+static void controlled_stop_lowbatt(int mv)
+{
+    char v[16];
+    snprintf(v, sizeof v, "%d.%02d V", mv / 1000, mv % 1000 / 10);
+    end_link();
     display_message("OFF - BATTERY", "CHARGE ME", v);
     rtc_set_lowbatt(true);
     power_deep_sleep(LOWBATT_RECHECK_S);
@@ -780,7 +785,8 @@ void ride_run(const pairing_t *pairing, const char *code)
     int64_t last_draw = 0, last_batt = -60000;
     uint32_t last_reading = 0;
     unsigned live = 0;
-    bool low_batt = false, btn_was = false;
+    bool low_batt = false;
+    button_t btn_state = {0};
     ev_t e;
 
     for (;;) {
@@ -801,13 +807,17 @@ void ride_run(const pairing_t *pairing, const char *code)
             rtc_set_uptime((uint32_t)(now / 1000));
         }
 
-        bool btn_down = gpio_get_level(PIN_BUTTON) == 0;
+        enum button_ev b = button_update(&btn_state, gpio_get_level(PIN_BUTTON) == 0, now, OFF_HOLD_MS);
         bool force = false;
-        if (btn_down && !btn_was) { /* short press: full refresh to clear ghosting */
+        if (b == BTN_PRESS) { /* short press: full refresh to clear ghosting */
             display_force_full();
             force = true;
         }
-        btn_was = btn_down;
+        if (b == BTN_HOLD || auto_off_due(S.link_up, S.link_down_since, now)) {
+            ESP_LOGW(TAG, "off: %s", b == BTN_HOLD ? "button held" : "no pump link for 3 h");
+            end_link();
+            power_off(b == BTN_HOLD ? NULL : "NO PUMP 3 HOURS");
+        }
 
         bool new_reading = false;
         if (S.pump.have_egv && S.pump.egv.reading_time != last_reading) {

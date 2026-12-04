@@ -11,3 +11,6 @@ void power_riding(void);
 void power_boost(bool on);
 /* Deep sleep until the timer (seconds, 0 = none) or the button. Never returns. */
 void power_deep_sleep(int seconds);
+/* User off: the OFF screen (why: third line or NULL), wait for the button to be let go, then
+ * deep sleep until it is pressed. The caller ends the BLE link first. Never returns. */
+void power_off(const char *why);

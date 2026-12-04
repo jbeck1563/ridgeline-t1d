@@ -19,6 +19,7 @@
 #include "fake_pump.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
+#include "policy.h"
 #include "power.h"
 #include "render.h"
 #include "session.h"
@@ -117,7 +118,7 @@ void ride_run(const pairing_t *pairing, const char *code)
     int64_t last_draw = 0;
     uint32_t last_reading = 0;
     unsigned live = 0;
-    bool btn_was = false;
+    button_t btn_state = {0};
     int phase_was = -1;
     ESP_LOGI(TAG, "fake pump, clock x%d, %d s demo cycle", SPEED, CYCLE_S);
 
@@ -165,13 +166,17 @@ void ride_run(const pairing_t *pairing, const char *code)
             }
         }
 
-        bool btn_down = gpio_get_level(PIN_BUTTON) == 0;
+        /* real time, not the demo clock: the 3 s hold is the bike's */
+        enum button_ev b = button_update(&btn_state, gpio_get_level(PIN_BUTTON) == 0, real, OFF_HOLD_MS);
         bool force = false;
-        if (btn_down && !btn_was) { /* short press: full refresh, as on the bike */
+        if (b == BTN_PRESS) { /* short press: full refresh, as on the bike */
             display_force_full();
             force = true;
         }
-        btn_was = btn_down;
+        if (b == BTN_HOLD) {
+            ESP_LOGW(TAG, "off: button held");
+            power_off(NULL);
+        }
 
         int mv = power_vbat_mv();
         bool new_reading = false;
