@@ -171,6 +171,10 @@ effect at `at` (pump-local `YYYY-MM-DD` or `YYYY-MM-DDTHH:MM`; the latest upload
 it, or the latest overall) plus every stored upload date. Nothing else reads these settings
 yet. Snapshots cannot be edited or deleted from the page.
 
+### Plans
+
+[`docs/live-pump-data-plan.md`](docs/live-pump-data-plan.md) plans live pump and CGM data: a ControlX2 uploader, Nightscout-compatible Ridgeline endpoints, ESP32 displays, a standalone pump bridge and a dirt bike reader. Nothing in it is built yet.
+
 ### Checks
 
 Run `npm ci` then each:
