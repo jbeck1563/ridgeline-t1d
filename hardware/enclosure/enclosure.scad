@@ -1,0 +1,496 @@
+// Dirt bike glucose reader enclosure for the Heltec Vision Master E290 (HT-VME290).
+// Units: mm. Render one part with:  openscad -D 'part="body"' -o body.stl enclosure.scad
+// Parts: body, lid, mount_adapter, amps_base, button_boot (TPU), button_plunger,
+//        pane_template, pane_template_2d, assembly.
+//
+// Board frame used throughout (looking at the display, as mounted):
+//   x along the board, 0 = display-ribbon (FPC) end, brd_l = USB-C end;
+//   y across the board, 0 = button edge (bottom, rider side), brd_w = header/antenna edge (top);
+//   z up out of the display. The body sits with its floor at z = 0.
+// Values marked UNCONFIRMED come from photos or inference, not a Heltec drawing (the
+// datasheet's "Physical dimensions" page is empty). Check them against your board before printing.
+
+/* [Part] */
+part = "assembly"; // [assembly, body, lid, mount_adapter, amps_base, button_boot, button_plunger, pane_template, pane_template_2d]
+explode = 0;       // assembly only: gap between parts
+tilt = 15;         // assembly only: display tilt toward the rider, degrees
+
+/* [Print tolerances] */
+tol = 0.25;        // clearance per side on sliding/drop-in fits
+hole_tol = 0.3;    // added to every printed hole diameter (FDM holes print small)
+$fn = 48;
+
+/* [E290 board] */
+brd_l = 87.96;          // Heltec product page
+brd_w = 36.63;          // Heltec product page
+brd_t_total = 12.0;     // Heltec: display face to header tips
+brd_pcb_t = 1.0;        // UNCONFIRMED (1.0 or 1.2)
+brd_panel_stack = 1.4;  // EPD 1.20 (DKE drawing) + adhesive, UNCONFIRMED adhesive
+brd_back_h = brd_t_total - brd_pcb_t - brd_panel_stack; // PCB back to 2x20 header tips
+slot_x = 1.6;           // mounting slot centre from each short end, UNCONFIRMED (photo, +-0.4)
+slot_len = 3.7;         // slot length along y, UNCONFIRMED (photo)
+slot_wid = 2.3;         // slot width along x, UNCONFIRMED (photo)
+slot_cy = 3.1;          // slot centre from each long edge, UNCONFIRMED (photo: slot spans ~1.3..5.0)
+slot_y = 2.6;           // peg centre: low in the slot, clear of the battery socket
+panel_x0 = 3.85;        // EPD glass start on the board, UNCONFIRMED (photo)
+panel_x1 = 84.1;        // EPD glass end on the board, UNCONFIRMED (photo)
+aa_l = 66.9;            // active area (DKE drawing)
+aa_w = 29.06;
+aa_cx = 46.6;           // active-area centre, UNCONFIRMED (photo + DKE margins, +-1)
+aa_cy = brd_w / 2;      // DKE drawing: equal 3.82 margins
+fpc_y0 = 6; fpc_y1 = 30.6;   // display ribbon wrapping the FPC end, UNCONFIRMED (photo)
+ant_x0 = 67; ant_x1 = 84;    // 2.4 GHz antenna zone at the top edge, USB end, UNCONFIRMED (photo)
+ant_y0 = 30;
+jst_x0 = 81.8; jst_x1 = 87;  // battery MX1.25 socket on the PCB back, UNCONFIRMED (photo)
+jst_y0 = 4.2;  jst_y1 = 12.5;
+usb_cy = 18.5;          // USB-C centre on the USB end, on the PCB back, UNCONFIRMED (photo)
+btn_x = [62.5, 69.2, 76.6];  // RST, GPIO21 user button, BOOT on the bottom edge, UNCONFIRMED (photo)
+hdr_x0 = 3.3;           // 2x20 female header starts here (top edge, PCB back), UNCONFIRMED (photo)
+
+/* [Battery: PL103665 3000 mAh] */
+bat_t = 10; bat_w = 36; bat_l = 68;
+bat_x0 = 4.0;           // stops against the FPC-end pillars and bosses
+bat_tape_t = 0.8;       // acrylic foam tape under the battery
+bat_hdr_clear = 1.0;    // header tips to battery top
+bat_clear = 0.4;        // fence clearance per side
+fence_t = 1.2; fence_h = 4;
+
+/* [Case] */
+floor_t = 2.5;
+wall_lo = 3.0;          // lower wall
+fpc_gap = 2.0;          // board FPC end to end wall (ribbon bend)
+usb_gap = 16.0;         // board USB end to end wall: room for a 90-degree USB-C plug and the pigtail
+in_r = 2.0;             // interior corner radius
+pad_t = 3.0;            // EPDM pad under each board corner, free
+pad_c = 2.0;            // pad when the lid is closed (33% compression)
+post_wx = 3.0;          // board support pillar footprint at each slot
+post_wy = 2.8;           // keeps 0.2 mm off the battery socket (photo-derived position)
+peg_x = 2.0; peg_y = 2.4; peg_proud = 1.0; // locating pegs through the slots
+clip_x0 = 76; clip_y = 6.0; clip_gap = 2.0; clip_h = 6; // pigtail clip on the floor
+
+/* [Gasket and lid] */
+gasket_w = 3.0;         // EPDM cut to 3 mm wide from the 30 x 3 mm strip
+gasket_t = 3.0;
+groove_w = gasket_w + 0.4;
+groove_d = 2.8;
+ridge_w = 1.6;
+ridge_h = 0.8;          // compressed gasket = groove_d - ridge_h
+g_in = 1.2;             // groove inner edge from the interior wall line
+rim_w = g_in + groove_w + 1.2; // wall at the rim
+rim_h = 6;              // height of the thick rim band
+lid_clear = 0.7;        // lid underside to EPD glass
+lid_lip = 1.1;          // window lip under the pane
+pane_w = 45; pane_l = 85; pane_t = 2.0; pane_r = 2.0;
+tape_t = 0.8;           // acrylic foam tape pane-to-lip
+win_w = 33; win_l = 71; win_r = 1.0;
+pocket_d = pane_t + tape_t + 0.2;
+recess_d = brd_panel_stack + lid_clear;
+lid_t = pocket_d + recess_d + lid_lip;
+hood_h = 9;             // sun-shade at the top edge
+hood_low = 3;           // where the end walls of the shade stop at the bottom
+hood_t = 2.0;
+
+/* [Lid screws: M3 + brass heat-set inserts] */
+ins_d = 4.0;            // insert hole (M3 x 5.7 short insert)
+ins_l = 5.7;
+m3_clear = 3.4;
+screw_e = g_in + groove_w + 1.2 + ins_d / 2; // screw centre outside the interior line
+lobe_r = ins_d / 2 + 2.4;
+antenna_keepout = 15;   // no brass within this distance of the antenna zone
+
+/* [Optional ports] */
+usb_panel = "none";     // [none, knockout, hole] D-hole for an IP67 USB-C panel jack, USB end wall
+usb_d = 15.8; usb_flat = 15.0; usb_z = 14; usb_skin = 0.6;
+button21 = true;        // sealed glove button for GPIO21: TPU dome boot outside, PETG plunger inside
+btn_z = -1.0;           // side button centre relative to the PCB back face, UNCONFIRMED
+btn_face_y = -0.5;      // button actuator face, past the board edge, UNCONFIRMED (photo)
+btn_gap = 0.3;          // plunger paddle to button at rest
+btn_rod = 3.6;          // square plunger rod (square = cannot turn)
+paddle_t = 2.0; paddle_w = 5.0;
+boot_flange_d = 12; boot_flange_t = 1.2;
+boot_dome_d = 10; boot_dome_h = 3.5; boot_wall = 0.9;
+
+/* [Mount] */
+knuckle_r = 9;          // knuckle radius around the pivot
+pivot_d = 5.4;          // M5 pivot bolt
+nut_af = 8.0; nut_h = 4.0;   // M5 nyloc nut trap
+teeth = 24;             // serrations: 360/teeth degree steps
+tooth_h = 0.6;
+tongue_core = 10;
+tongue_drop = 13;       // adapter underside to pivot
+ear_t = 6;
+ear_gap = tongue_core + 4 * tooth_h + 0.3; // teeth clear when loose; ears flex in when tightened
+ear_pivot_h = 11;       // base plate top to pivot
+adapter_t = 5;
+adapter_ins = [[0.5, 8], [0.5, 28.6], [92, 8], [92, 28.6]]; // inserts in floor bosses (board frame)
+boss_d = 6.4; boss_h = 5;
+m3_head_d = 6.0; m3_head_h = 3.2;
+
+/* [AMPS base] */
+amps_screw = "M5";      // [M5, 8-32] perch screw size is unconfirmed
+amps_a = 30; amps_b = 38; // hole pattern
+amps_rot = 0;           // [0, 90] turn the hole pattern relative to the pivot axis
+base_t = 5;
+grommets = true;        // rubber grommet holes (bottom flange isolates the plate from the perch)
+grommet_hole = 9.5;     // 3/8 in panel hole
+grommet_panel = 1.6;    // grommet groove width
+grommet_flange_d = 14;
+
+// ---------------- derived ----------------
+in_x0 = -fpc_gap;
+in_x1 = brd_l + usb_gap;
+in_l = in_x1 - in_x0;
+pocket_w = pane_w + 2 * tol;
+pocket_l = pane_l + 2 * tol;
+in_w = max(brd_w + 3, pocket_w - 2 * (g_in - 1.0)); // pane pocket stays 1 mm inside the groove
+in_y0 = aa_cy - in_w / 2;
+in_y1 = aa_cy + in_w / 2;
+z_bat = floor_t + bat_tape_t;
+z_pcb_back = z_bat + bat_t + bat_hdr_clear + brd_back_h;
+z_pcb_front = z_pcb_back + brd_pcb_t;
+body_h = z_pcb_front;            // lid underside lands on the PCB corners and the rim together
+z_post = z_pcb_back - pad_c;
+btn_cz = z_pcb_back + btn_z;                    // button centre height
+btn_az = body_h - boot_flange_d / 2 - tol - 0.5; // boot axis: as high as the rim allows
+btn_face = in_y0 - rim_w;                       // flat outer face at the boot
+btn_cb = btn_face + boot_flange_t;              // counterbore floor
+paddle_y1 = btn_face_y - btn_gap;
+paddle_y0 = paddle_y1 - paddle_t;
+mid_x = (in_x0 + in_x1) / 2;
+screws = [for (x = [in_x0 + 6, mid_x, in_x1 - 6]) for (y = [in_y0 - screw_e, in_y1 + screw_e]) [x, y]];
+pivot = [mid_x, aa_cy];
+amps_clear = amps_screw == "M5" ? 5.5 : 4.5;
+amps_head_d = amps_screw == "M5" ? 9.5 : 8.5;
+
+function dist_rect(p, x0, x1, y0, y1) =
+    let(dx = max(x0 - p[0], 0, p[0] - x1), dy = max(y0 - p[1], 0, p[1] - y1)) sqrt(dx * dx + dy * dy);
+
+for (s = screws) assert(dist_rect(s, ant_x0, ant_x1, ant_y0, brd_w) >= antenna_keepout,
+    str("lid screw at ", s, " is inside the antenna keepout"));
+assert(pocket_d + recess_d < lid_t, "lid too thin for pocket + recess");
+echo(str("pane to e-paper air gap = ", lid_lip + lid_clear, " mm"));
+// the lip's top edge is the first thing to hide the active area when viewed off-axis
+echo(str("active area fully visible up to ", atan(min(win_l - aa_l, win_w - aa_w) / 2 / (lid_lip + lid_clear)),
+         " deg off-normal (across the short side)"));
+assert(paddle_y0 > in_y0 + 0.8, "plunger paddle does not fit between wall and button");
+echo(str("body ", in_l + 2 * rim_w, " x ", in_w + 2 * rim_w, " x ", body_h, " mm, lid ", lid_t, " mm"));
+echo(str("lid screw length: M3 x ", ceil(lid_t + ins_l - 0.5), "; pivot bolt: M5 x ", ceil(2 * ear_t + ear_gap + 2)));
+
+// ---------------- helpers ----------------
+module rrect(x0, y0, x1, y1, r) {
+    translate([x0 + r, y0 + r]) offset(r = r) square([x1 - x0 - 2 * r, y1 - y0 - 2 * r]);
+}
+module irect(o = 0) { rrect(in_x0 - o, in_y0 - o, in_x1 + o, in_y1 + o, in_r + o); }
+module ring2d(o0, o1) { difference() { irect(o1); irect(o0); } }
+module lobes2d() {
+    for (s = screws) hull() {
+        translate(s) circle(lobe_r);
+        translate([s[0], s[1] < aa_cy ? in_y0 : in_y1]) circle(lobe_r);
+    }
+}
+module outline2d() { union() { irect(rim_w); lobes2d(); } }
+module dhole(d, flat) {
+    intersection() { circle(d / 2); translate([-d / 2, -d / 2]) square([d, flat]); }
+}
+// pane pocket / window centred on the active area
+module pocket2d(extra = 0) {
+    rrect(aa_cx - pocket_l / 2 - extra, aa_cy - pocket_w / 2 - extra,
+          aa_cx + pocket_l / 2 + extra, aa_cy + pocket_w / 2 + extra, pane_r + tol + extra);
+}
+module window2d() {
+    rrect(aa_cx - win_l / 2, aa_cy - win_w / 2, aa_cx + win_l / 2, aa_cy + win_w / 2, win_r);
+}
+// slot positions: [x, y, side] side = -1 bottom edge, +1 top edge
+slots = [[slot_x, slot_y, -1], [slot_x, brd_w - slot_y, 1],
+         [brd_l - slot_x, slot_y, -1], [brd_l - slot_x, brd_w - slot_y, 1]];
+
+// radial serrations on a face, teeth pointing +z, centred on the origin
+module serration(r_in, r_out, phase = 0) {
+    p = 180 / teeth;
+    for (i = [0:teeth - 1]) rotate([0, 0, i * 360 / teeth + phase]) hull() {
+        for (r = [r_in, r_out]) translate([r, 0, 0]) rotate([90, 0, 90])
+            linear_extrude(0.01) polygon([[-r * tan(p), 0], [r * tan(p), 0], [0, tooth_h]]);
+    }
+}
+
+// ---------------- body ----------------
+module body_shell() {
+    chamfer = rim_w - wall_lo;
+    difference() {
+        union() {
+            linear_extrude(body_h) irect(wall_lo);
+            translate([0, 0, body_h - rim_h]) linear_extrude(rim_h) irect(rim_w);
+            hull() {
+                translate([0, 0, body_h - rim_h - chamfer]) linear_extrude(0.01) irect(wall_lo);
+                translate([0, 0, body_h - rim_h]) linear_extrude(0.01) irect(rim_w);
+            }
+            linear_extrude(body_h) lobes2d();
+            if (usb_panel != "none") // flat outer face for the panel jack flange
+                translate([in_x1, aa_cy - 12, 0]) cube([rim_w, 24, body_h]);
+            if (button21) // flat outer face for the button boot
+                translate([btn_x[1] - boot_flange_d / 2 - 3, btn_face, 0]) cube([boot_flange_d + 6, rim_w + 0.01, body_h]);
+        }
+        translate([0, 0, floor_t]) linear_extrude(body_h) irect(0);
+    }
+}
+
+module body_internals() {
+    // board pillars: footprint at each slot, tied to the nearest side wall (and end wall at the FPC end)
+    for (s = slots) {
+        px0 = s[0] < brd_l / 2 ? in_x0 : s[0] - post_wx / 2;
+        px1 = s[0] + post_wx / 2;
+        py0 = s[2] < 0 ? in_y0 : s[1] - post_wy / 2;
+        py1 = s[2] < 0 ? s[1] + post_wy / 2 : in_y1;
+        translate([px0, py0, 0]) cube([px1 - px0, py1 - py0, z_post]);
+        // locating peg through the slot
+        translate([s[0] - peg_x / 2, s[1] - peg_y / 2, 0])
+            cube([peg_x, peg_y, z_pcb_front + peg_proud]);
+    }
+    // battery fence: long sides, and the USB end with a gap for the pigtail
+    by0 = aa_cy - bat_w / 2; by1 = aa_cy + bat_w / 2; bx1 = bat_x0 + bat_l;
+    for (y = [by0 - bat_clear - fence_t, by1 + bat_clear])
+        translate([bat_x0 + 4, y, 0]) cube([bat_l - 8, fence_t, floor_t + fence_h]);
+    for (y = [by0 - bat_clear - fence_t, by1 - 8])
+        translate([bx1 + bat_clear, y, 0]) cube([fence_t, 8 + bat_clear + fence_t, floor_t + fence_h]);
+    // pigtail clip: press the twisted pair between two ribs
+    for (y = [clip_y - clip_gap / 2 - 1.2, clip_y + clip_gap / 2])
+        translate([clip_x0, y, 0]) cube([5, 1.2, floor_t + clip_h]);
+    // blind boss for the mount adapter inserts (no hole through the floor)
+    for (p = adapter_ins) translate(p) cylinder(d = boss_d, h = floor_t + boss_h);
+}
+
+module body() {
+    difference() {
+        union() {
+            body_shell();
+            intersection() { body_internals(); linear_extrude(body_h + 5) irect(0.01); }
+            // gasket ridge on the rim
+            translate([0, 0, body_h])
+                linear_extrude(ridge_h) ring2d(g_in + groove_w / 2 - ridge_w / 2, g_in + groove_w / 2 + ridge_w / 2);
+        }
+        // lid screw inserts
+        for (s = screws) translate([s[0], s[1], body_h - ins_l - 1.5]) cylinder(d = ins_d, h = ins_l + 2);
+        // mount adapter inserts, blind from below
+        for (p = adapter_ins) translate([p[0], p[1], -0.01]) cylinder(d = ins_d, h = ins_l + 0.5);
+        if (usb_panel != "none")
+            translate([usb_panel == "knockout" ? in_x1 - 0.01 : in_x1 - 1, aa_cy, usb_z]) rotate([0, 90, 0]) rotate([0, 0, 90])
+                linear_extrude(usb_panel == "knockout" ? rim_w - usb_skin : rim_w + 2)
+                    offset(delta = hole_tol / 2) dhole(usb_d, usb_flat);
+        if (button21) {
+            translate([btn_x[1], btn_face - 1, btn_az]) rotate([-90, 0, 0])
+                cylinder(d = boot_flange_d + 2 * tol, h = boot_flange_t + 1);
+            translate([btn_x[1] - (btn_rod + 2 * tol) / 2, btn_face - 1, btn_az - (btn_rod + 2 * tol) / 2])
+                cube([btn_rod + 2 * tol, rim_w + 2, btn_rod + 2 * tol]);
+        }
+    }
+}
+
+// ---------------- lid (modelled underside-down = print orientation) ----------------
+module lid_recess2d() {
+    // clearance over the e-paper glass and the ribbon; the four slot corners stay flat and clamp the board
+    difference() {
+        intersection() { irect(-0.01); rrect(in_x0 - 1, -1, brd_l + 1, brd_w + 1, 1); }
+        for (s = slots) {
+            x0 = s[0] < brd_l / 2 ? in_x0 - 1 : panel_x1 + 0.5;
+            x1 = s[0] < brd_l / 2 ? panel_x0 - 0.5 : brd_l + 2;
+            y0 = s[2] < 0 ? -2 : fpc_y1;
+            y1 = s[2] < 0 ? fpc_y0 : brd_w + 2;
+            translate([x0, y0]) square([x1 - x0, y1 - y0]);
+        }
+    }
+}
+
+module hood(sink = 0) {
+    intersection() {
+        linear_extrude(hood_h + sink) difference() { pocket2d(1.2 + hood_t); pocket2d(1.2); }
+        hull() {
+            translate([in_x0 - 20, aa_cy + pocket_w / 2, 0]) cube([in_l + 40, 10, hood_h + sink]);
+            translate([in_x0 - 20, aa_cy - pocket_w / 2 + 3, 0]) cube([in_l + 40, 0.01, hood_low + sink]);
+        }
+    }
+}
+
+module lid() {
+    difference() {
+        union() {
+            linear_extrude(lid_t) outline2d();
+            translate([0, 0, lid_t - 1]) hood(1); // sunk 1 mm so it fuses with the plate
+        }
+        // gasket groove
+        translate([0, 0, -0.01]) linear_extrude(groove_d) ring2d(g_in, g_in + groove_w);
+        // recess over the display
+        translate([0, 0, -0.01]) linear_extrude(recess_d) lid_recess2d();
+        // pane pocket and window
+        translate([0, 0, lid_t - pocket_d]) linear_extrude(pocket_d + 1) pocket2d();
+        translate([0, 0, -1]) linear_extrude(lid_t + 2) window2d();
+        // screws
+        for (s = screws) translate([s[0], s[1], -1]) cylinder(d = m3_clear + hole_tol, h = lid_t + 2);
+        // peg tips
+        for (s = slots) translate([s[0], s[1], -0.01])
+            linear_extrude(peg_proud + 0.6) square([peg_x + 0.6, peg_y + 0.6], center = true);
+    }
+}
+
+// ---------------- mount adapter (case side of the knuckle) ----------------
+module tongue() {
+    // in use orientation: pivot axis along x, plate underside at z = 0, tongue hangs down
+    difference() {
+        union() {
+            rotate([0, 90, 0]) linear_extrude(tongue_core, center = true)
+                hull() {
+                    translate([tongue_drop, 0]) circle(knuckle_r);
+                    translate([-0.01, -knuckle_r]) square([0.02, 2 * knuckle_r]);
+                }
+            for (sgn = [-1, 1]) translate([sgn * tongue_core / 2, 0, -tongue_drop])
+                rotate([0, sgn * 90, 0]) serration(pivot_d / 2 + 0.6, knuckle_r - 0.5);
+        }
+        translate([0, 0, -tongue_drop]) rotate([0, 90, 0]) cylinder(d = pivot_d + hole_tol, h = 40, center = true);
+    }
+}
+
+module mount_adapter() {
+    xs = [for (p = adapter_ins) p[0]]; ys = [for (p = adapter_ins) p[1]];
+    difference() {
+        union() {
+            translate([0, 0, -adapter_t]) linear_extrude(adapter_t)
+                rrect(min(xs) - 5, min(ys) - 5, max(xs) + 5, max(ys) + 5, 4);
+            translate([pivot[0], pivot[1], -adapter_t]) tongue();
+        }
+        for (p = adapter_ins) translate([p[0], p[1], -adapter_t - 1]) {
+            cylinder(d = 3.2 + hole_tol, h = adapter_t + 2);
+            cylinder(d = m3_head_d + hole_tol, h = m3_head_h + 1);
+        }
+    }
+}
+
+// ---------------- AMPS base (bar side of the knuckle) ----------------
+module amps_base() {
+    pts = [for (sx = [-1, 1]) for (sy = [-1, 1]) [sx * amps_a / 2, sy * amps_b / 2]];
+    hx = max(amps_a, amps_b) / 2 + 9; hy = hx;
+    difference() {
+        union() {
+            linear_extrude(base_t) rrect(-hx, -hy, hx, hy, 6);
+            // ears
+            for (sgn = [-1, 1]) translate([sgn * (ear_gap / 2 + ear_t / 2), 0, base_t]) {
+                rotate([0, 90, 0]) linear_extrude(ear_t, center = true) hull() {
+                    translate([-ear_pivot_h, 0]) circle(knuckle_r);
+                    translate([0, -knuckle_r - 3]) square([0.01, 2 * knuckle_r + 6]);
+                }
+                translate([-sgn * ear_t / 2, 0, ear_pivot_h]) rotate([0, -sgn * 90, 0])
+                    serration(pivot_d / 2 + 0.6, knuckle_r - 0.5, 180 / teeth);
+            }
+        }
+        // pivot bolt and nut trap (vertex up, prints without support)
+        translate([0, 0, base_t + ear_pivot_h]) {
+            rotate([0, 90, 0]) cylinder(d = pivot_d + hole_tol, h = 60, center = true);
+            translate([ear_gap / 2 + ear_t - nut_h, 0, 0]) rotate([0, 90, 0]) rotate([0, 0, 30])
+                cylinder(d = (nut_af + hole_tol) / cos(30), h = nut_h + 1, $fn = 6);
+        }
+        rotate([0, 0, amps_rot]) for (p = pts) translate(p) {
+            if (grommets) {
+                translate([0, 0, -1]) cylinder(d = grommet_hole, h = base_t + 2);
+                translate([0, 0, grommet_panel]) cylinder(d = grommet_flange_d + 1, h = base_t);
+            } else {
+                translate([0, 0, -1]) cylinder(d = amps_clear + hole_tol, h = base_t + 2);
+            }
+        }
+    }
+}
+
+// ---------------- GPIO21 button: PETG plunger + TPU boot ----------------
+// Both modelled in print orientation; place_* puts them in the board frame.
+paddle_z0 = btn_az - btn_rod / 2 - 1;
+paddle_z1 = min(btn_cz + 1.5, body_h - 0.4);
+module button_plunger() {
+    // paddle flat on the bed (local z = board -y), rod up
+    translate([-paddle_w / 2, 0, 0]) cube([paddle_w, paddle_z1 - paddle_z0, paddle_t]);
+    translate([-btn_rod / 2, btn_az - paddle_z0 - btn_rod / 2, 0])
+        cube([btn_rod, btn_rod, paddle_y1 - btn_cb]);
+}
+module place_plunger() {
+    translate([btn_x[1], paddle_y1, paddle_z0]) rotate([90, 0, 0]) button_plunger();
+}
+module button_boot() {
+    // flange ring on the bed, hollow dome above, nub that presses the rod
+    k = 2 * boot_dome_h / boot_dome_d;
+    difference() {
+        union() {
+            cylinder(d = boot_flange_d, h = boot_flange_t);
+            intersection() {
+                scale([1, 1, k]) sphere(d = boot_dome_d, $fn = 64);
+                translate([-boot_dome_d, -boot_dome_d, 0]) cube(2 * boot_dome_d);
+            }
+        }
+        translate([0, 0, -0.01]) intersection() {
+            scale([1, 1, (boot_dome_h - boot_wall) / (boot_dome_d / 2 - boot_wall)])
+                sphere(d = boot_dome_d - 2 * boot_wall, $fn = 64);
+            translate([-boot_dome_d, -boot_dome_d, 0]) cube(2 * boot_dome_d);
+        }
+    }
+    cylinder(d = 3, h = boot_dome_h - 0.5); // nub on the rod end
+}
+module place_boot() {
+    translate([btn_x[1], btn_cb, btn_az]) rotate([90, 0, 0]) button_boot();
+}
+
+// ---------------- pane cut template ----------------
+module pane2d() { rrect(0, 0, pane_l, pane_w, pane_r); }
+module pane_template_2d() {
+    // outer line = pane cut size; inner opening = lid window (keep tape outside it)
+    difference() {
+        pane2d();
+        translate([(pane_l - win_l) / 2, (pane_w - win_w) / 2]) rrect(0, 0, win_l, win_w, win_r);
+    }
+}
+module pane_template() {
+    difference() {
+        linear_extrude(1.2) pane_template_2d();
+        translate([pane_l / 2, pane_w - 3, 0.8]) linear_extrude(1)
+            text("2 mm PC pane", size = 3, halign = "center", valign = "center");
+    }
+}
+
+// ---------------- assembly preview ----------------
+// board and battery envelope: used for the preview and by check.sh for interference tests
+module board_envelope() {
+    color("DimGray") difference() {
+        translate([0, 0, z_pcb_back]) cube([brd_l, brd_w, brd_pcb_t]);
+        for (s = slots) translate([s[0] - slot_wid / 2, (s[2] < 0 ? slot_cy : brd_w - slot_cy) - slot_len / 2, 0]) cube([slot_wid, slot_len, 50]);
+    }
+    color("WhiteSmoke") translate([panel_x0, 0, z_pcb_front]) cube([panel_x1 - panel_x0, brd_w, brd_panel_stack]);
+    color("Black") translate([hdr_x0, brd_w - 5.2, z_pcb_back - brd_back_h]) cube([51, 5.2, brd_back_h]);
+    color("White") translate([jst_x0, jst_y0, z_pcb_back - 4.5]) cube([jst_x1 - jst_x0, jst_y1 - jst_y0, 4.5]);
+    color("White") for (x = btn_x) translate([x - 1.5, btn_face_y, btn_cz - 1]) cube([3, 1, 2]);
+    color("SlateGray") translate([bat_x0, aa_cy - bat_w / 2, z_bat]) cube([bat_l, bat_w, bat_t]);
+}
+module assembly() {
+    translate([0, 0, 0]) {
+        translate(-[pivot[0], pivot[1], 0]) {
+            color("SteelBlue") body();
+            board_envelope();
+            color("LightSteelBlue") translate([0, 0, body_h + explode]) lid();
+            color("LightCyan", 0.5) translate([aa_cx - pane_l / 2, aa_cy - pane_w / 2, body_h + explode + lid_t - pocket_d + tape_t])
+                linear_extrude(pane_t) translate([0, 0]) rrect(0, 0, pane_l, pane_w, pane_r);
+            color("Teal") translate([0, 0, -explode]) mount_adapter();
+            if (button21) {
+                color("Gold") translate([0, explode, 0]) place_plunger();
+                color("Black") translate([0, -explode, 0]) place_boot();
+            }
+        }
+    }
+}
+
+if (part == "body") body();
+else if (part == "lid") lid();
+else if (part == "mount_adapter") rotate([180, 0, 0]) mount_adapter();
+else if (part == "amps_base") amps_base();
+else if (part == "button_boot") button_boot();
+else if (part == "button_plunger") button_plunger();
+else if (part == "pane_template") pane_template();
+else if (part == "pane_template_2d") pane_template_2d();
+else if (part == "assembly") {
+    // the case tilts about the pivot; the base sits below it
+    pz = -explode - adapter_t - tongue_drop;
+    translate([0, 0, pz]) rotate([tilt, 0, 0]) translate([0, 0, -pz]) assembly();
+    color("DarkOrange") translate([0, 0, pz - ear_pivot_h - base_t - explode]) amps_base();
+}
