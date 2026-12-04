@@ -1,0 +1,41 @@
+#!/usr/bin/env bash
+# Regenerate every STL, the pane template SVG and the PNG previews from enclosure.scad.
+# Usage: hardware/enclosure/render.sh   (OPENSCAD=/path/to/openscad to override)
+set -euo pipefail
+dir=$(cd "$(dirname "$0")" && pwd)
+scad="$dir/enclosure.scad"
+oscad=${OPENSCAD:-openscad}
+mkdir -p "$dir/stl" "$dir/images"
+
+stl() { # name part [extra -D args...]
+  local name=$1 part=$2; shift 2
+  "$oscad" -q -D "part=\"$part\"" "$@" -o "$dir/stl/$name.stl" "$scad"
+}
+png() { # name part camera [extra -D args...]
+  local name=$1 part=$2 cam=$3; shift 3
+  "$oscad" -q -D "part=\"$part\"" "$@" --camera="$cam" --autocenter --viewall \
+    --imgsize=1200,800 --colorscheme=Tomorrow -o "$dir/images/$name.png" "$scad"
+}
+
+stl body body
+stl body_usb_panel body -D 'usb_panel="hole"'
+stl lid lid
+stl mount_adapter mount_adapter
+stl amps_base amps_base
+stl amps_base_8-32_no_grommets amps_base -D 'amps_screw="8-32"' -D grommets=false
+stl button_boot_TPU button_boot
+stl button_plunger button_plunger
+stl pane_template pane_template
+"$oscad" -q -D 'part="pane_template_2d"' -o "$dir/stl/pane_template.svg" "$scad"
+
+png assembly assembly 0,0,0,65,0,210,0 -D explode=25
+png assembly_closed assembly 0,0,0,70,0,200,0
+png body body 0,0,0,50,0,25,0
+png body_usb_panel body 0,0,0,70,0,60,0 -D 'usb_panel="hole"'
+png lid_top lid 0,0,0,40,0,20,0
+png lid_underside lid 0,0,0,220,0,20,0
+png mount_adapter mount_adapter 0,0,0,55,0,30,0
+png amps_base amps_base 0,0,0,55,0,30,0
+png button_parts assembly 0,0,0,75,0,330,0 -D explode=12 -D tilt=0
+png pane_template pane_template 0,0,0,0,0,0,0
+echo "rendered into $dir/stl and $dir/images"

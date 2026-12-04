@@ -139,6 +139,7 @@ The owner now uses the Tandem t:slim mobile app (investigational) and will unpai
 - **Charging and updates.** The case opens to charge: a screw-on lid with a silicone O-ring cord or printed TPU gasket in a groove, and M3 brass heat-set inserts for the lid screws. Optionally the case slides off the AMPS plate so it is charged indoors (not below 0 C). Firmware updates are by opening the case, or later over the air.
 - **Optional variant.** A threaded IP67 USB-C panel connector (female panel to male FPC, 0.1 m, D-shaped hole 15.8 mm diameter with a 15 mm flat) is on order as a later add-on. Design the case so that hole can be added. It would need a dust cap when unplugged.
 - **Target IP rating:** IP67 for the sealed case.
+- **Design files:** [hardware/enclosure/](../hardware/enclosure/README.md) (parametric OpenSCAD, STL exports, print settings, bill of materials and assembly).
 
 ### Open questions
 
