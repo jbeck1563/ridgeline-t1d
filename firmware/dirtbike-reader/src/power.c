@@ -2,6 +2,7 @@
 
 #include "board.h"
 #include "driver/gpio.h"
+#include "display.h"
 #include "driver/rtc_io.h"
 #include "esp_adc/adc_cali.h"
 #include "esp_adc/adc_cali_scheme.h"
@@ -9,6 +10,7 @@
 #include "esp_log.h"
 #include "esp_pm.h"
 #include "esp_sleep.h"
+#include "esp_task_wdt.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 
@@ -98,4 +100,15 @@ void power_deep_sleep(int seconds)
     esp_sleep_enable_ext0_wakeup(PIN_BUTTON, 0);
     ESP_LOGW(TAG, "deep sleep (%d s)", seconds);
     esp_deep_sleep_start();
+}
+
+void power_off(const char *why)
+{
+    esp_task_wdt_delete(NULL); /* the refresh and a long hold can outlast the 10 s watchdog */
+    display_message("OFF", "PRESS BUTTON", why);
+    /* ext0 wakes on a low level: sleeping with the button still down would wake at once */
+    while (gpio_get_level(PIN_BUTTON) == 0)
+        vTaskDelay(pdMS_TO_TICKS(50));
+    vTaskDelay(pdMS_TO_TICKS(50)); /* contact bounce */
+    power_deep_sleep(0);
 }

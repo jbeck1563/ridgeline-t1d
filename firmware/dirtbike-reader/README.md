@@ -10,7 +10,7 @@ The specification is the protocol investigation in [`docs/dirtbike-reader-protoc
 
 | Path | What |
 | --- | --- |
-| `components/core/` | Portable C, built for the ESP32 and for the host tests: framing and CRC (`proto.c`), the EC-JPAKE client on mbedTLS (`jpake.c`), one pump connection after encryption: login, status schedule, timeouts, ErrorResponse handling (`session.c`), staleness rules and the ride buffer (`view.c`), screen drawing (`render.c`), backoff and rate limits (`policy.c`). |
+| `components/core/` | Portable C, built for the ESP32 and for the host tests: framing and CRC (`proto.c`), the EC-JPAKE client on mbedTLS (`jpake.c`), one pump connection after encryption: login, status schedule, timeouts, ErrorResponse handling (`session.c`), staleness rules and the ride buffer (`view.c`), screen drawing (`render.c`), backoff, rate limits, the off button hold and the 3-hour auto-off (`policy.c`). |
 | `src/` | ESP-IDF application: boot order (`main.c`), NimBLE central and link supervisor (`ble.c`), SSD1680 e-paper driver (`epd.c`) and refresh policy (`display.c`), battery and sleep (`power.c`), NVS and RTC storage (`store.c`), Wi-Fi setup page (`setup.c`), pins and tunables (`board.h`), the simulator's fake-pump riding mode (`sim_pump.c`). |
 | `host_test/` | Host test suite (report milestone M0) and tools. |
 | `velxio/` | The Velxio simulator project (README "Simulator"). |
@@ -43,7 +43,7 @@ Plain ESP-IDF works too: `idf.py set-target esp32s3 && idf.py build` (the `src/`
   - The chip temperature sensor never becomes ready, so `temperature_sensor_get_celsius()` spins forever. The SIM build does not install it (20 °C).
   - The panel decoder reads an uploaded waveform (`0x32`) as an inverted greyscale panel, so the SIM build uses full refreshes only.
 
-The battery reading is a fixed value from the demo cycle. Bluetooth pairing, the Wi-Fi setup page and deep sleep are not simulated. A short press of the button still forces a full refresh.
+The battery reading is a fixed value from the demo cycle. Bluetooth pairing, the Wi-Fi setup page and deep sleep are not simulated, nor is the 3-hour auto-off. A short press of the button still forces a full refresh, and a 3 s hold draws the `OFF` screen.
 
 To run it:
 
@@ -105,7 +105,7 @@ The reader has no stored pairing out of the box, so it starts in setup mode.
 4. Type the 6 digits the pump shows and press Pair. Wi-Fi turns off and the reader restarts.
 5. The screen shows `CONNECTING`, `BONDING`, `JPAKE 1/4` to `4/4`, then `PAIRED` and the first reading.
 
-After that the reader reconnects by itself at every power-up with rounds 3 and 4 of the login only, no code. To re-pair, or to change units or read the reset log, hold the button while powering on. The setup page turns itself off after 10 minutes. Wi-Fi and Bluetooth are never on together.
+After that the reader reconnects by itself at every power-up with rounds 3 and 4 of the login only, no code. To re-pair, or to change units or read the reset log, hold the button while powering on (a reset or power cycle, not the press that wakes it from `OFF`). The setup page turns itself off after 10 minutes. Wi-Fi and Bluetooth are never on together.
 
 ## Reading the screen
 
@@ -119,9 +119,10 @@ After that the reader reconnects by itself at every power-up with rounds 3 and 4
 | `---` with `SENSOR OFF`, `WARMUP` or `NO CGM` | The CGM has no reading. |
 | Black band `NO DATA` | Boot, restart, setup, or a controlled stop. |
 | `OFF - BATTERY` | Shut down for low battery; it wakes only once the cell recovers or is charged. |
+| `OFF`, `PRESS BUTTON` | Turned off: the button was held for 3 s, or with `NO PUMP 3 HOURS`, no pump link for 3 hours. Deep sleep; the e-paper keeps the screen at no power. A press wakes it and it reconnects with the stored pairing, no code. |
 | `PAIR AGAIN`, `PAIRING FAILED`, `OTHER APP` | See troubleshooting. |
 
-The reading's clock time is always on screen, and a small block along the bottom edge moves on every refresh. If either looks wrong against the pump, the screen is frozen: trust the pump. A short press of the button forces a full refresh to clear ghosting.
+The reading's clock time is always on screen, and a small block along the bottom edge moves on every refresh. If either looks wrong against the pump, the screen is frozen: trust the pump. A short press of the button forces a full refresh to clear ghosting. Holding it for 3 s turns the reader off; let go once `OFF` shows (it sleeps only after the release).
 
 ## Bench checklist (hardware and pump needed)
 
@@ -129,6 +130,7 @@ Hardware first, before the pump:
 
 - [ ] Boot screen shows `NO DATA` within about 2 s of power-on (measure); the image is the right way up (else set `EPD_FLIP` in `src/epd.c`).
 - [ ] Button: GPIO21 reads low when pressed (internal pull-up assumed).
+- [ ] Off: a 3 s hold while riding shows `OFF` and sleeps after the release (measure the sleep current); a press wakes it straight back to riding, not setup, and it reconnects without a code.
 - [ ] Battery: compare `battery N mV` in the log with a meter; adjust `VBAT_SCALE` in `src/board.h`. Then measure the voltage under load where the cell is nearly empty and set `VBAT_LOW_MV`.
 - [ ] Pull the battery mid-refresh: the next boot erases the old value.
 - [ ] Partial refresh is clean (the LUT comes from heltec-eink-modules); full refresh every 5 partials or on a state change.
