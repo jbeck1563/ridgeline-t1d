@@ -86,9 +86,6 @@ win_w = 33; win_l = 71; win_r = 1.0;
 pocket_d = pane_t + tape_t + 0.2;
 recess_d = brd_panel_stack + lid_clear;
 lid_t = pocket_d + recess_d + lid_lip;
-hood_h = 9;             // sun-shade at the top edge
-hood_low = 3;           // where the end walls of the shade stop at the bottom
-hood_t = 2.0;
 
 /* [Lid screws: M3 + brass heat-set inserts] */
 ins_d = 4.0;            // insert hole (M3 x 5.7 short insert)
@@ -285,7 +282,7 @@ module body() {
     }
 }
 
-// ---------------- lid (modelled underside-down = print orientation) ----------------
+// ---------------- lid (modelled underside-down, outer face up; exported flipped, see lid_print) ----------------
 module lid_recess2d() {
     // clearance over the e-paper glass and the ribbon; the four slot corners stay flat and clamp the board
     difference() {
@@ -300,22 +297,9 @@ module lid_recess2d() {
     }
 }
 
-module hood(sink = 0) {
-    intersection() {
-        linear_extrude(hood_h + sink) difference() { pocket2d(1.2 + hood_t); pocket2d(1.2); }
-        hull() {
-            translate([in_x0 - 20, aa_cy + pocket_w / 2, 0]) cube([in_l + 40, 10, hood_h + sink]);
-            translate([in_x0 - 20, aa_cy - pocket_w / 2 + 3, 0]) cube([in_l + 40, 0.01, hood_low + sink]);
-        }
-    }
-}
-
 module lid() {
     difference() {
-        union() {
-            linear_extrude(lid_t) outline2d();
-            translate([0, 0, lid_t - 1]) hood(1); // sunk 1 mm so it fuses with the plate
-        }
+        linear_extrude(lid_t) outline2d();
         // gasket groove
         translate([0, 0, -0.01]) linear_extrude(groove_d) ring2d(g_in, g_in + groove_w);
         // recess over the display
@@ -481,7 +465,7 @@ module assembly() {
 }
 
 if (part == "body") body();
-else if (part == "lid") lid();
+else if (part == "lid") rotate([180, 0, 0]) translate([0, 0, -lid_t]) lid(); // outer face on the bed
 else if (part == "mount_adapter") rotate([180, 0, 0]) mount_adapter();
 else if (part == "amps_base") amps_base();
 else if (part == "button_boot") button_boot();

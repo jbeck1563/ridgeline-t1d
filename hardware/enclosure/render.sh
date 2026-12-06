@@ -32,8 +32,8 @@ png assembly assembly 0,0,0,65,0,210,0 -D explode=25
 png assembly_closed assembly 0,0,0,70,0,200,0
 png body body 0,0,0,50,0,25,0
 png body_usb_panel body 0,0,0,70,0,60,0 -D 'usb_panel="hole"'
-png lid_top lid 0,0,0,40,0,20,0
-png lid_underside lid 0,0,0,220,0,20,0
+png lid_top lid 0,0,0,220,0,20,0
+png lid_underside lid 0,0,0,40,0,20,0
 png mount_adapter mount_adapter 0,0,0,55,0,30,0
 png amps_base amps_base 0,0,0,55,0,30,0
 png button_parts assembly 0,0,0,75,0,330,0 -D explode=12 -D tilt=0
