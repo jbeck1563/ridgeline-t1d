@@ -1,6 +1,6 @@
 # Ride reader enclosure
 
-A sealed, printable case for the Heltec Vision Master E290 (HT-VME290) and a 3000 mAh PL103665 LiPo, with a sun-hooded polycarbonate window and an angle-adjustable AMPS mount for the dashboard perch on the Mako360 damper. Background and decisions: [docs/live-pump-data-plan.md](../../docs/live-pump-data-plan.md).
+A sealed, printable case for the Heltec Vision Master E290 (HT-VME290) and a 3000 mAh PL103665 LiPo, with a flush polycarbonate window and an angle-adjustable AMPS mount for the dashboard perch on the Mako360 damper. Background and decisions: [docs/live-pump-data-plan.md](../../docs/live-pump-data-plan.md).
 
 Everything is generated from one parametric file, [`enclosure.scad`](enclosure.scad). The STL files in [`stl/`](stl) and the previews in [`images/`](images) are exports of the default parameters.
 
@@ -12,7 +12,7 @@ Everything is generated from one parametric file, [`enclosure.scad`](enclosure.s
 |---|---|---|---|
 | `stl/body.stl` | Case body: E290 on four pillars with EPDM pads, battery behind it on foam tape, battery fences, pigtail clip, gasket ridge, six insert holes for the lid and four blind insert bosses underneath for the mount adapter | ASA or PETG | 1 |
 | `stl/body_usb_panel.stl` | Body variant with the D-shaped hole (15.8 mm dia, 15 mm flat) for the IP67 USB-C panel jack in the USB end wall. Use instead of `body.stl` only when fitting the jack | ASA or PETG | (1) |
-| `stl/lid.stl` | Screw-on front bezel: window 33 x 71 mm, pocket for the 45 x 85 x 2 mm pane, gasket groove, recess over the e-paper, sun hood along the top edge | ASA or PETG, light colour | 1 |
+| `stl/lid.stl` | Screw-on front bezel: window 33 x 71 mm, pocket for the 45 x 85 x 2 mm pane, gasket groove, recess over the e-paper; flat outer face | ASA or PETG, light colour | 1 |
 | `stl/mount_adapter.stl` | Plate screwed under the body, with the serrated tongue of the tilt joint | ASA or PETG | 1 |
 | `stl/amps_base.stl` | AMPS base plate, 30 x 38 mm pattern, grommet holes, serrated ears and M5 nut trap | ASA or PETG | 1 |
 | `stl/amps_base_8-32_no_grommets.stl` | Base variant: plain #8-32 clearance holes, no grommets | ASA or PETG | (1) |
@@ -20,7 +20,7 @@ Everything is generated from one parametric file, [`enclosure.scad`](enclosure.s
 | `stl/button_plunger.stl` | Square plunger from the boot to the user button | PETG | 1 |
 | `stl/pane_template.stl`, `stl/pane_template.svg` | Cut template for the pane: outer line = pane, inner opening = window (keep tape outside it). Print the STL, or print the SVG at 100 % | any | 1 |
 
-Default overall size: body 117.6 x 56.7 x 24.9 mm, lid 6.2 mm plus a 9 mm hood. The pane sits 1.8 mm above the e-paper; the whole active area stays visible up to about 47 degrees off-axis.
+Default overall size: body 117.6 x 56.7 x 24.9 mm, lid 6.2 mm (flat). The pane sits 1.8 mm above the e-paper; the whole active area stays visible up to about 47 degrees off-axis.
 
 ## Bill of materials
 
@@ -44,7 +44,7 @@ Default overall size: body 117.6 x 56.7 x 24.9 mm, lid 6.2 mm plus a 9 mm hood. 
 - **Material.** ASA for the case if you can print it (UV stable, holds shape in a hot sun); PETG is fine. Use a light colour: a dark case in the sun heats the e-paper and the LiPo.
 - 0.4 mm nozzle, 0.2 mm layers, 4 perimeters (1.6 mm walls), 5 top and bottom layers, 40 % gyroid infill. Walls and the floor around the insert holes need solid plastic for the inserts to grip.
 - **Body:** floor down. No supports needed (the button counterbore and the USB D-hole are small horizontal holes).
-- **Lid:** as exported (underside on the bed, hood up). Enable supports touching the build plate only, for the e-paper recess under the window lip; or skip supports and accept a little bridge sag, which is hidden under the bezel.
+- **Lid:** as exported (flat outer face on the bed; groove, e-paper recess and screw holes open upward). No sun hood, so no supports are needed for the body of the lid. The 3 mm pane pocket sits under the window lip and prints as a short overhang; its 6 mm wide lip bridges from the pocket walls, so keep bridging/overhang slowdown on, or add a support enforcer under the lip only if it sags.
 - **Mount adapter:** as exported (plate on the bed, tongue up). No supports.
 - **AMPS base:** plate down, ears up. No supports; the nut trap is oriented to print without them.
 - **Button boot:** TPU, 100 % infill, slow. **Plunger:** PETG, flat.
