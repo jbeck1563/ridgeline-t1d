@@ -12,7 +12,7 @@ Everything is generated from one parametric file, [`enclosure.scad`](enclosure.s
 |---|---|---|---|
 | `stl/body.stl` | Case body: E290 on four pillars with EPDM pads, battery behind it on foam tape, battery fences, pigtail clip, gasket ridge, six insert holes for the lid and four blind insert bosses underneath for the mount adapter | ASA or PETG | 1 |
 | `stl/body_usb_panel.stl` | Body variant with the D-shaped hole (15.8 mm dia, 15 mm flat) for the IP67 USB-C panel jack in the USB end wall. Use instead of `body.stl` only when fitting the jack | ASA or PETG | (1) |
-| `stl/lid.stl` | Screw-on front bezel: window 33 x 71 mm, pocket for the 45 x 85 x 2 mm pane, gasket groove, recess over the e-paper; flat outer face | ASA or PETG, light colour | 1 |
+| `stl/lid.stl` | Screw-on front bezel: window 33 x 71 mm with a 45 degree flare to the outer face, pocket for the 45 x 85 x 2 mm pane (fitted from inside), gasket groove, recess over the e-paper; flat outer face | ASA or PETG, light colour | 1 |
 | `stl/mount_adapter.stl` | Plate screwed under the body, with the serrated tongue of the tilt joint | ASA or PETG | 1 |
 | `stl/amps_base.stl` | AMPS base plate, 30 x 38 mm pattern, grommet holes, serrated ears and M5 nut trap | ASA or PETG | 1 |
 | `stl/amps_base_8-32_no_grommets.stl` | Base variant: plain #8-32 clearance holes, no grommets | ASA or PETG | (1) |
@@ -20,7 +20,7 @@ Everything is generated from one parametric file, [`enclosure.scad`](enclosure.s
 | `stl/button_plunger.stl` | Square plunger from the boot to the user button | PETG | 1 |
 | `stl/pane_template.stl`, `stl/pane_template.svg` | Cut template for the pane: outer line = pane, inner opening = window (keep tape outside it). Print the STL, or print the SVG at 100 % | any | 1 |
 
-Default overall size: body 117.6 x 56.7 x 24.9 mm, lid 6.2 mm (flat). The pane sits 1.8 mm above the e-paper; the whole active area stays visible up to about 47 degrees off-axis.
+Default overall size: body 117.6 x 56.7 x 24.9 mm, lid 7.1 mm (flat). The pane sits 1.8 mm above the e-paper; the whole active area stays visible up to about 23 degrees off-axis (the window is in the outer face, 4.6 mm above the e-paper at its narrowest).
 
 ## Bill of materials
 
@@ -30,7 +30,7 @@ Default overall size: body 117.6 x 56.7 x 24.9 mm, lid 6.2 mm (flat). The pane s
 | PL103665 LiPo, 3000 mAh, MX1.25 2-pin pigtail | 1 | Check the polarity against the board's silkscreen before plugging in |
 | Polycarbonate sheet 2 mm | 45 x 85 mm | Cut with the template, corners R2 |
 | Acrylic foam tape 0.8 mm (VHB type) | ~300 mm | Pane to lid (a 5 mm ring outside the window) and battery to floor |
-| EPDM foam strip 30 x 3 mm | ~340 mm | Cut a 3 mm wide strip for the gasket (about 330 mm, butt-joined), plus four pads about 3 x 4 mm for the board pillars |
+| EPDM foam strip 30 x 3 mm | ~340 mm | Cut a 3 mm wide strip for the gasket (about 330 mm, butt-joined), plus four pads about 3 x 4 mm for the board pillars and two 3.3 x 2 mm pads for the USB-end board corners |
 | M3 brass heat-set inserts, 4.0 mm hole x 5.7 mm | 10 | 6 lid, 4 mount adapter |
 | M3 x 12 socket head screws, stainless | 6 | Lid |
 | M3 x 6 socket head screws, stainless | 4 | Mount adapter to body (an M3 x 8 bottoms out in the 6.2 mm blind hole) |
@@ -44,7 +44,7 @@ Default overall size: body 117.6 x 56.7 x 24.9 mm, lid 6.2 mm (flat). The pane s
 - **Material.** ASA for the case if you can print it (UV stable, holds shape in a hot sun); PETG is fine. Use a light colour: a dark case in the sun heats the e-paper and the LiPo.
 - 0.4 mm nozzle, 0.2 mm layers, 4 perimeters (1.6 mm walls), 5 top and bottom layers, 40 % gyroid infill. Walls and the floor around the insert holes need solid plastic for the inserts to grip.
 - **Body:** floor down. No supports needed (the button counterbore and the USB D-hole are small horizontal holes).
-- **Lid:** as exported (flat outer face on the bed; groove, e-paper recess and screw holes open upward). No sun hood, so no supports are needed for the body of the lid. The 3 mm pane pocket sits under the window lip and prints as a short overhang; its 6 mm wide lip bridges from the pocket walls, so keep bridging/overhang slowdown on, or add a support enforcer under the lip only if it sags.
+- **Lid:** as exported (flat outer face on the bed). No supports and no bridges: from the bed up, the window (with its 45 degree flare), then the pane pocket, then the e-paper recess, groove and screw holes each open upward and are as wide as or wider than what is below them. `check.sh` tests the exported `stl/lid.stl` for overhangs steeper than 45 degrees.
 - **Mount adapter:** as exported (plate on the bed, tongue up). No supports.
 - **AMPS base:** plate down, ears up. No supports; the nut trap is oriented to print without them.
 - **Button boot:** TPU, 100 % infill, slow. **Plunger:** PETG, flat.
@@ -53,12 +53,13 @@ Default overall size: body 117.6 x 56.7 x 24.9 mm, lid 6.2 mm (flat). The pane s
 ## Assembly
 
 1. **Inserts.** With a soldering iron at about 220 C (PETG) or 245 C (ASA), press the six M3 inserts into the rim holes of the body and the four into the bosses under the floor. Keep them square and flush.
-2. **Pane.** Cut the polycarbonate with the template (score and snap, or a fine saw; keep the protective film on until the end). Run 0.8 mm foam tape around the lid's pane pocket, outside the window, and press the pane in from the front. A thin bead of neutral-cure silicone around the pane edge adds a second seal.
+2. **Pane.** Cut the polycarbonate with the template (score and snap, or a fine saw; keep the protective film on until the end). Run 0.8 mm foam tape around the window on the lip inside the lid's pane pocket, keeping it outside the window, and press the pane in from the inside onto the tape. Water pressure pushes the pane onto this seal. A thin bead of neutral-cure silicone around the pane edge, inside the pocket, adds a second seal.
+   Then cut two 3.3 x 2 mm pads from the 3 mm EPDM and stick each to the pane's inner face with a piece of 0.8 mm foam tape, at the pocket end next to the lid's wide flat area (the USB end): 1.2 mm in from the pane's short edge and 8.6 mm in from each long edge, the 3.3 mm side along the pane. The pane covers the board's USB-end corners, so these pads clamp them through the pane; they sit beside the locating pegs, clear of the peg tips and the e-paper glass.
 3. **Gasket.** Cut a 3 mm wide strip from the EPDM, lay it into the lid's groove without stretching it, and butt-join the ends with a dot of CA glue. Put the joint on a long side, away from a corner.
 4. **Battery.** Stick the battery to the floor with foam tape, between the fences, against the FPC-end pillars, pigtail toward the USB end. Press the twisted pigtail into the floor clip so a pull on the cable stops at the clip, not at the connector.
 5. **Board.** Put a small EPDM pad on each of the four pillar tops beside the peg. Plug the pigtail into the board's MX1.25 socket, then lower the board face up onto the pillars so the pegs go through the four mounting slots. Keep the display ribbon at the FPC end free of the wall; a dab of hot glue or Kapton holds it down against vibration.
 6. **Button (optional, `button21 = true`).** Push the plunger into the square hole from inside, paddle facing the user button; seat the TPU boot in the counterbore outside, with a ring of silicone under its flange.
-7. **Lid.** Screw the lid on with six M3 x 12 screws, tightening in a cross pattern until the lid lands on the rim. The lid's four flat corners clamp the board onto the EPDM pads (3 mm compressed to 2 mm); do not overtighten.
+7. **Lid.** Screw the lid on with six M3 x 12 screws, tightening in a cross pattern until the lid lands on the rim. The lid's two flat FPC-end corners and the two pads on the pane (3.8 mm compressed to 3.2 mm) clamp the board onto the EPDM pads (3 mm compressed to 2 mm); do not overtighten.
 8. **Mount.** Screw the mount adapter under the body with four M3 x 6 screws. Fit the grommets into the AMPS base, screw it to the perch, then join the adapter tongue between the base ears with the M5 bolt, set the tilt (15 degree serration steps), and tighten the nyloc nut.
 9. **Charging.** Undo the six lid screws, lift the lid, and plug the USB-C cable into the board; there is 16 mm of room for a right-angle plug at the USB end. Charge above 0 C. Check the gasket is seated before closing.
 
@@ -73,7 +74,7 @@ The Heltec datasheet's "Physical dimensions" page is empty and Heltec publishes 
 | `brd_pcb_t` | 1.0 | PCB thickness (1.0 or 1.2) |
 | `brd_panel_stack` | 1.4 | E-paper glass plus adhesive above the PCB |
 | `slot_x`, `slot_cy`, `slot_len`, `slot_wid` | 1.6, 3.1, 3.7, 2.3 | Four mounting slots: centre from the short end and long edge, size. Sets the pillars and pegs |
-| `panel_x0`, `panel_x1` | 3.85, 84.1 | Ends of the e-paper glass on the board. Sets the lid's clamp corners |
+| `panel_x0`, `panel_x1` | 3.85, 84.1 | Ends of the e-paper glass on the board. Sets the lid's clamp corners and the USB-end pads |
 | `aa_cx` | 46.6 | Centre of the active area along the board. Sets the window and pane position |
 | `fpc_y0`, `fpc_y1` | 6, 30.6 | Display ribbon where it wraps the FPC end |
 | `ant_x0`, `ant_x1`, `ant_y0` | 67, 84, 30 | 2.4 GHz spring antenna zone, top edge at the USB end |
@@ -97,6 +98,6 @@ openscad -D 'part="body"' -D 'usb_panel="hole"' -o body.stl hardware/enclosure/e
 ```
 
 - `hardware/enclosure/render.sh` regenerates every STL, the pane SVG and the PNG previews.
-- `hardware/enclosure/check.sh` intersects the parts with each other and with a model of the board and battery (body vs lid, body vs board and battery, lid vs board, button parts vs body, lid and board, adapter vs body), and fails if any pair overlaps. Run it after any parameter change.
+- `hardware/enclosure/check.sh` intersects the parts with each other and with a model of the board and battery (body vs lid, body vs board and battery, lid vs board, button parts vs body, lid and board, adapter vs body, USB-end pads vs body, board and lid), and fails if any pair overlaps. It then runs `overhang.py` on `stl/lid.stl` and fails if the lid, as exported, has a downward face above the first layer steeper than 45 degrees from vertical. Run it after any parameter change, after `render.sh`.
 
 Set `OPENSCAD=/path/to/openscad` for either script if OpenSCAD is not on the `PATH`.

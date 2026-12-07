@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # Interference test: every pair below must not overlap (OpenSCAD reports an empty object).
+# Then a print test: stl/lid.stl, as exported, must have no overhang that needs support.
 # Usage: hardware/enclosure/check.sh   (OPENSCAD=/path/to/openscad to override)
 set -euo pipefail
 dir=$(cd "$(dirname "$0")" && pwd)
@@ -23,4 +24,8 @@ check "plunger vs board"          'intersection() { place_plunger(); board_envel
 check "plunger vs lid"            'intersection() { translate([0, 0, body_h]) lid(); place_plunger(); }'
 check "boot vs body"              'intersection() { body(); place_boot(); }'
 check "adapter vs body"           'intersection() { body(); translate([0, 0, -0.01]) mount_adapter(); } // faces touch at z = 0'
+check "USB-end pads vs body"      'intersection() { body(); usb_pads(); }'
+check "USB-end pads vs board"     'intersection() { usb_pads(); board_envelope(); }'
+check "USB-end pads vs lid"       'intersection() { translate([0, 0, body_h]) lid(); usb_pads(); }'
+python3 "$dir/overhang.py" "$dir/stl/lid.stl" || fail=1
 exit $fail
