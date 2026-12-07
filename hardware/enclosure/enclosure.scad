@@ -78,14 +78,19 @@ ridge_h = 0.8;          // compressed gasket = groove_d - ridge_h
 g_in = 1.2;             // groove inner edge from the interior wall line
 rim_w = g_in + groove_w + 1.2; // wall at the rim
 rim_h = 6;              // height of the thick rim band
-lid_clear = 0.7;        // lid underside to EPD glass
-lid_lip = 1.1;          // window lip under the pane
+lid_lip = 1.1;          // window frame on the outer face; the pane seats against it from inside
+pane_gap = 1.8;         // pane to EPD glass
 pane_w = 45; pane_l = 85; pane_t = 2.0; pane_r = 2.0;
 tape_t = 0.8;           // acrylic foam tape pane-to-lip
 win_w = 33; win_l = 71; win_r = 1.0;
-pocket_d = pane_t + tape_t + 0.2;
-recess_d = brd_panel_stack + lid_clear;
+pocket_d = pane_t + tape_t;              // pane + tape under the lip
+recess_d = brd_panel_stack + pane_gap;   // lid underside (= PCB front) to the pane
 lid_t = pocket_d + recess_d + lid_lip;
+// The pane pocket opens to the underside, so the USB-end board corners (under the pane) are
+// clamped through the pane by two EPDM pads, foam-taped to the pane: EPDM + tape compress to recess_d.
+upad_l = 3.3; upad_w = 2.0;
+upad_x0 = panel_x1 + 0.5;               // clear of the e-paper glass
+upad_y0 = slot_y + peg_y / 2 + 0.6;     // clear of the locating peg tip
 
 /* [Lid screws: M3 + brass heat-set inserts] */
 ins_d = 4.0;            // insert hole (M3 x 5.7 short insert)
@@ -165,13 +170,17 @@ function dist_rect(p, x0, x1, y0, y1) =
 for (s = screws) assert(dist_rect(s, ant_x0, ant_x1, ant_y0, brd_w) >= antenna_keepout,
     str("lid screw at ", s, " is inside the antenna keepout"));
 assert(pocket_d + recess_d < lid_t, "lid too thin for pocket + recess");
-echo(str("pane to e-paper air gap = ", lid_lip + lid_clear, " mm"));
-// the lip's top edge is the first thing to hide the active area when viewed off-axis
-echo(str("active area fully visible up to ", atan(min(win_l - aa_l, win_w - aa_w) / 2 / (lid_lip + lid_clear)),
+echo(str("pane to e-paper air gap = ", pane_gap, " mm"));
+// the window is chamfered 45 degrees outward, so the lip's inner edge is the first thing to hide the active area
+echo(str("active area fully visible up to ", atan(min(win_l - aa_l, win_w - aa_w) / 2 / (pane_gap + pocket_d)),
          " deg off-normal (across the short side)"));
+assert(upad_x0 + upad_l < brd_l, "USB-end pad runs off the board");
+assert(gasket_t + tape_t > recess_d, "USB-end pad does not reach the pane");
+echo(str("USB-end pads: ", upad_l, " x ", upad_w, " mm, ", aa_cx + pane_l / 2 - upad_x0 - upad_l,
+         " mm from the pane's short edge, ", upad_y0 - (aa_cy - pane_w / 2), " mm from its long edges"));
 assert(paddle_y0 > in_y0 + 0.8, "plunger paddle does not fit between wall and button");
 echo(str("body ", in_l + 2 * rim_w, " x ", in_w + 2 * rim_w, " x ", body_h, " mm, lid ", lid_t, " mm"));
-echo(str("lid screw length: M3 x ", ceil(lid_t + ins_l - 0.5), "; pivot bolt: M5 x ", ceil(2 * ear_t + ear_gap + 2)));
+echo(str("lid screw length: M3 x ", floor(lid_t + ins_l - 0.5), "; pivot bolt: M5 x ", ceil(2 * ear_t + ear_gap + 2)));
 
 // ---------------- helpers ----------------
 module rrect(x0, y0, x1, y1, r) {
@@ -282,9 +291,12 @@ module body() {
     }
 }
 
-// ---------------- lid (modelled underside-down, outer face up; exported flipped, see lid_print) ----------------
+// ---------------- lid (modelled underside-down, outer face up; exported outer face down) ----------------
+// Printed outer face down, every cavity is as wide as or wider than the one below it (window,
+// then pane pocket, then recess), so nothing overhangs; check.sh tests the exported STL.
 module lid_recess2d() {
-    // clearance over the e-paper glass and the ribbon; the four slot corners stay flat and clamp the board
+    // clearance over the e-paper glass and the ribbon; the FPC-end slot corners stay flat and clamp the board
+    // (the USB-end corners sit under the pane pocket and are clamped through the pane, see usb_pads)
     difference() {
         intersection() { irect(-0.01); rrect(in_x0 - 1, -1, brd_l + 1, brd_w + 1, 1); }
         for (s = slots) {
@@ -304,9 +316,14 @@ module lid() {
         translate([0, 0, -0.01]) linear_extrude(groove_d) ring2d(g_in, g_in + groove_w);
         // recess over the display
         translate([0, 0, -0.01]) linear_extrude(recess_d) lid_recess2d();
-        // pane pocket and window
-        translate([0, 0, lid_t - pocket_d]) linear_extrude(pocket_d + 1) pocket2d();
+        // pane pocket, open to the underside: the pane goes in from inside and seats against the lip
+        translate([0, 0, -1]) linear_extrude(lid_t - lid_lip + 1) pocket2d();
+        // window, flared 45 degrees to the outer face
         translate([0, 0, -1]) linear_extrude(lid_t + 2) window2d();
+        hull() {
+            translate([0, 0, lid_t - lid_lip]) linear_extrude(0.01) window2d();
+            translate([0, 0, lid_t + 0.01]) linear_extrude(0.01) offset(r = lid_lip + 0.01) window2d();
+        }
         // screws
         for (s = screws) translate([s[0], s[1], -1]) cylinder(d = m3_clear + hole_tol, h = lid_t + 2);
         // peg tips
@@ -447,13 +464,19 @@ module board_envelope() {
     color("White") for (x = btn_x) translate([x - 1.5, btn_face_y, btn_cz - 1]) cube([3, 1, 2]);
     color("SlateGray") translate([bat_x0, aa_cy - bat_w / 2, z_bat]) cube([bat_l, bat_w, bat_t]);
 }
+// EPDM clamp pads at the USB-end board corners, compressed between the PCB and the pane
+module usb_pads() {
+    for (y = [upad_y0, brd_w - upad_y0 - upad_w])
+        translate([upad_x0, y, z_pcb_front + 0.01]) cube([upad_l, upad_w, recess_d - 0.02]);
+}
 module assembly() {
     translate([0, 0, 0]) {
         translate(-[pivot[0], pivot[1], 0]) {
             color("SteelBlue") body();
             board_envelope();
+            color("Black") usb_pads();
             color("LightSteelBlue") translate([0, 0, body_h + explode]) lid();
-            color("LightCyan", 0.5) translate([aa_cx - pane_l / 2, aa_cy - pane_w / 2, body_h + explode + lid_t - pocket_d + tape_t])
+            color("LightCyan", 0.5) translate([aa_cx - pane_l / 2, aa_cy - pane_w / 2, body_h + explode + recess_d])
                 linear_extrude(pane_t) translate([0, 0]) rrect(0, 0, pane_l, pane_w, pane_r);
             color("Teal") translate([0, 0, -explode]) mount_adapter();
             if (button21) {
