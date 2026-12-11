@@ -1,6 +1,6 @@
 # Dirt bike reader firmware
 
-Read-only glucose display for the handlebar. A Heltec Vision Master E290 (ESP32-S3, 2.9 in e-paper) talks to the owner's t:slim X2 over Bluetooth by itself, with no phone, and shows the current CGM reading, the pump's trend arrow, the reading's clock time and age, and a 2-hour graph of the ride.
+Read-only glucose display for the handlebar. A Heltec Vision Master E290 (ESP32-S3, 2.9 in e-paper) talks to the owner's t:slim X2 over Bluetooth by itself, with no phone, and shows the current CGM reading, the pump's trend arrow, the reading's clock time and age, the pump's clock now, and a 2-hour graph of the ride. A low reading turns the whole screen black. The screen is the only alert channel: no LED, buzzer or sound, and the pump and CGM alarms stay primary.
 
 The specification is the protocol investigation in [`docs/dirtbike-reader-protocol.md`](../../docs/dirtbike-reader-protocol.md) ("the report" below). Section numbers in the code refer to it.
 
@@ -10,10 +10,11 @@ The specification is the protocol investigation in [`docs/dirtbike-reader-protoc
 
 | Path | What |
 | --- | --- |
-| `components/core/` | Portable C, built for the ESP32 and for the host tests: framing and CRC (`proto.c`), the EC-JPAKE client on mbedTLS (`jpake.c`), one pump connection after encryption: login, status schedule, timeouts, ErrorResponse handling (`session.c`), staleness rules and the ride buffer (`view.c`), screen drawing (`render.c`), backoff, rate limits, the off button hold and the 3-hour auto-off (`policy.c`). |
+| `components/core/` | Portable C, built for the ESP32 and for the host tests: framing and CRC (`proto.c`), the EC-JPAKE client on mbedTLS (`jpake.c`), one pump connection after encryption: login, status schedule, timeouts, ErrorResponse handling (`session.c`), staleness rules, glucose alerts and the ride buffer (`view.c`), screen drawing (`render.c`), backoff, rate limits, the two-hold off, the 3-hour auto-off, the debounced low battery and the hold-up sense (`policy.c`), the ride summary (`stats.c`). |
 | `src/` | ESP-IDF application: boot order (`main.c`), NimBLE central and link supervisor (`ble.c`), SSD1680 e-paper driver (`epd.c`) and refresh policy (`display.c`), battery and sleep (`power.c`), NVS and RTC storage (`store.c`), Wi-Fi setup page (`setup.c`), pins and tunables (`board.h`), the simulator's fake-pump riding mode (`sim_pump.c`). |
 | `host_test/` | Host test suite (report milestone M0) and tools. |
 | `velxio/` | The Velxio simulator project (README "Simulator"). |
+| [`../../hardware/holdup/`](../../hardware/holdup/README.md) | The optional hold-up supercap that makes a lost battery show `NO DATA` (G9). |
 
 ## Build
 
@@ -27,7 +28,7 @@ pio run -t upload                 # flash over USB-C
 pio device monitor                # logs, 115200 baud
 ```
 
-`sdkconfig.defaults` turns on what ESP-IDF leaves off: `CONFIG_MBEDTLS_ECJPAKE_C`, `CONFIG_MBEDTLS_HKDF_C`, NimBLE bond persistence, MTU 185, the watchdogs, brown-out detection at 2.67 V, a core dump partition, and power management with BLE modem sleep on the main crystal. Delete `sdkconfig.e290` after changing `sdkconfig.defaults` so the change takes effect.
+`sdkconfig.defaults` turns on what ESP-IDF leaves off: `CONFIG_MBEDTLS_ECJPAKE_C`, `CONFIG_MBEDTLS_HKDF_C`, NimBLE bond persistence, MTU 185, the watchdogs, brown-out detection at 2.67 V, a core dump partition, power management with BLE modem sleep on the main crystal (automatic light sleep is off until M6), and a fixed BLE TX power of +9 dBm. Delete `sdkconfig.e290` after changing `sdkconfig.defaults` so the change takes effect.
 
 Plain ESP-IDF works too: `idf.py set-target esp32s3 && idf.py build` (the `src/` folder is the main component).
 
@@ -37,13 +38,13 @@ Plain ESP-IDF works too: `idf.py set-target esp32s3 && idf.py build` (the `src/`
 
 - 4 MB flash in DIO mode with no spare OTA slot (`partitions-sim.csv`, `sdkconfig.sim.defaults`): Velxio's ESP32-S3 has a fixed 4 MB flash.
 - The panel on the S3's default FSPI pins (MOSI 11, SCK 12, CS 10); Velxio's panel sees nothing on GPIO 1-3.
-- `src/sim_pump.c` instead of `src/ble.c`: no radio. The real session code logs in (rounds 3 and 4) to the host tests' fake pump in process, and the real view and render code draw the screen. A clock 30 times faster than real time runs a 2-minute cycle: readings with the ride graph and trend arrow (0-40 s), the pump out of range until the value goes OLD and then to dashes (40-85 s), readings with the battery at 3.50 V, `LOW BATT` (85-120 s).
+- `src/sim_pump.c` instead of `src/ble.c`: no radio. The real session code logs in (rounds 3 and 4) to the host tests' fake pump in process, and the real view and render code draw the screen. A clock 30 times faster than real time runs a 2-minute cycle: readings with the ride graph and trend arrow (0-40 s), the pump out of range until the value goes OLD and then to dashes (40-85 s), readings with the battery at 3.50 V, `LOW BATT` (85-120 s). The glucose curve dips to 3.3 mmol/L, so the low screen shows in some cycles.
 - Three Velxio limits worked around in `epd.c` and `display.c`:
   - Its S3 SPI model sends only the 64-byte CPU buffer and never sets `SPI_TRANS_DONE`, so ESP-IDF's `spi_device_polling_transmit()` never returns, with DMA or without. The SIM build writes the buffer registers itself and drives CS as a GPIO.
   - The chip temperature sensor never becomes ready, so `temperature_sensor_get_celsius()` spins forever. The SIM build does not install it (20 °C).
   - The panel decoder reads an uploaded waveform (`0x32`) as an inverted greyscale panel, so the SIM build uses full refreshes only.
 
-The battery reading is a fixed value from the demo cycle. Bluetooth pairing, the Wi-Fi setup page and deep sleep are not simulated, nor is the 3-hour auto-off. A short press of the button still forces a full refresh, and a 3 s hold draws the `OFF` screen.
+The battery reading is a fixed value from the demo cycle. Bluetooth pairing, the Wi-Fi setup page and deep sleep are not simulated, nor is the 3-hour auto-off. A short press of the button still forces a full refresh, and two 3 s holds draw the `OFF` screen.
 
 To run it:
 
@@ -77,8 +78,10 @@ They compile the ESP-IDF copy of mbedTLS for the host (from `~/.platformio/packa
 - JPAKE interop: the real pump's round 1 and the official app's round 1 verify in mbedTLS; PumpX2's simulated session (Java `EcJpake`) verifies in both directions for rounds 1 and 2; its session key and server digest match.
 - 2,000 full handshakes against a simulated pump on mbedTLS's server side, alternating short and zero-padded server rounds (report 2.6); the short-scalar rewrite on the client side.
 - The session: status schedule, 60 s EGV poll, CGM_CHANGE events, ErrorResponse dropping one request type, stored-secret reconnect (rounds 3 and 4 only), wrong secret and ErrorResponse 9 during login as the only reasons to erase the secret (ErrorResponse 9 to a status read only reconnects), an unanswered Jpake3 as a retry, request timeout with one retry, a reply to a foreign txId, also after the 8-bit txId has wrapped.
-- The staleness table of report 7.2 with a fake clock, the trend fallback, the ride buffer.
-- Every screen state, written as PBM images to `<build>/screens/` for a person to look at.
+- The staleness table of report 7.2 with a fake clock, the trend fallback, the ride buffer (with `LO`/`HI` on the floor and ceiling, and points from a later clock dropped after a reset).
+- The glucose alerts: the low threshold on the displayed value in both units, `LO`, `HI`, the pump's alert icons only for the current reading, `FALLING FAST`, the bar order, and a sweep that `PUMP OK` never shows beside an alert.
+- The debounced, cold-aware low-battery stop, the two-hold off, the hold-up sense, the secret retry count, the ride summary and its text.
+- Every screen state, written as PBM images to `<build>/screens/` for a person to look at, with pixel checks of the low screen and the live strip.
 
 ### Interop run against PumpX2's simulated pump (report 2.8)
 
@@ -105,24 +108,39 @@ The reader has no stored pairing out of the box, so it starts in setup mode.
 4. Type the 6 digits the pump shows and press Pair. Wi-Fi turns off and the reader restarts.
 5. The screen shows `CONNECTING`, `BONDING`, `JPAKE 1/4` to `4/4`, then `PAIRED` and the first reading.
 
-After that the reader reconnects by itself at every power-up with rounds 3 and 4 of the login only, no code. To re-pair, or to change units or read the reset log, hold the button while powering on (a reset or power cycle, not the press that wakes it from `OFF`). The setup page turns itself off after 10 minutes. Wi-Fi and Bluetooth are never on together.
+After that the reader reconnects by itself at every power-up with rounds 3 and 4 of the login only, no code. To re-pair, or to change the settings below, hold the button while powering on (a reset or power cycle, not the press that wakes it from `OFF`). The setup page turns itself off after 10 minutes. Wi-Fi and Bluetooth are never on together.
+
+The setup page also has:
+
+- **Units**: mmol/L or mg/dL.
+- **Low glucose screen**: the threshold for the black low screen, default 3.9 mmol/L (70 mg/dL), from 3.0 to 6.0 mmol/L (54 to 108 mg/dL). The comparison is on the value as shown, so in mmol/L everything that displays as 3.9 or less counts.
+- **Battery**: the voltage, a rough charge estimate, and the calibration (see the bench checklist).
+- **Hold-up supercap**: tick only when [the hold-up](../../hardware/holdup/README.md) is fitted. It shows whether the battery side is present right now.
+- **Status**: the pump, the last ride's summary (time with a link, drops, longest gap, RSSI, low screens, lowest battery and temperature, resets, power losses), and the last resets.
 
 ## Reading the screen
 
 | Screen | Meaning |
 | --- | --- |
-| Big number, arrow, top bar `14:32 2m ... PUMP OK` | Current: the reading taken at 14:32 on the pump's clock, 2 minutes old. |
+| Big number, arrow, top bar `14:32 2m ... PUMP OK`, `NOW 14:34` on the right | Current: the reading taken at 14:32 on the pump's clock, 2 minutes old. `NOW` is the pump's clock now. |
+| **Whole screen black, white digits, bar `LOW GLUCOSE`** | The value shown is at or below the low threshold (default 3.9 mmol/L), or `LO`, or the pump shows its own low alert icon for this reading. It stays black while the value is shown at all (up to 15 minutes old). |
+| Bar `FALLING FAST` | The pump's arrow is the steepest down arrow and the value is below 5.5 mmol/L (99 mg/dL), but not low yet. |
+| Bar `HIGH GLUCOSE` | `HI`, or the pump shows its own high alert icon for this reading. |
 | Hollow digits, no arrow, black bar `OLD 9 MIN` | The reading is 6 to 15 minutes old. |
 | `---`, `LAST 14:32 (23 MIN)`, black bar `NO CURRENT DATA` | Older than 15 minutes: no value is shown. |
 | Black bar `NO PUMP LINK 4m` | Bluetooth link down for 4 minutes; the value still ages out by the rules above. |
 | `LO` / `HI` | Below or above the sensor's range. |
-| `---` with `SENSOR OFF`, `WARMUP` or `NO CGM` | The CGM has no reading. |
+| `---` with `SENSOR OFF`, `WARMUP` or `NO CGM` | The CGM has no current reading. A sensor that stopped after its last reading shows `SENSOR OFF`, not `NO CURRENT DATA`. |
 | Black band `NO DATA` | Boot, restart, setup, or a controlled stop. |
 | `OFF - BATTERY` | Shut down for low battery; it wakes only once the cell recovers or is charged. |
-| `OFF`, `PRESS BUTTON` | Turned off: the button was held for 3 s, or with `NO PUMP 3 HOURS`, no pump link for 3 hours. Deep sleep; the e-paper keeps the screen at no power. A press wakes it and it reconnects with the stored pairing, no code. |
+| Bar `HOLD AGAIN = OFF` | The button was held for 3 s once. Hold it again within 10 s to turn off; otherwise the bar goes away. |
+| `OFF`, `PRESS BUTTON` | Turned off: the button was held twice, or with `NO PUMP 3 HOURS`, no pump link for 3 hours. Deep sleep; the e-paper keeps the screen at no power. A press wakes it and it reconnects with the stored pairing, no code. |
+| `NO DATA`, `POWER LOST`, `CHECK BATTERY` | Only with the hold-up fitted: the battery was lost. It wakes when the battery is back, or on a press. |
 | `PAIR AGAIN`, `PAIRING FAILED`, `OTHER APP` | See troubleshooting. |
 
-The reading's clock time is always on screen, and a small block along the bottom edge moves on every refresh. If either looks wrong against the pump, the screen is frozen: trust the pump. A short press of the button forces a full refresh to clear ghosting. Holding it for 3 s turns the reader off; let go once `OFF` shows (it sleeps only after the release).
+The top bar shows only the most important message: the off request, pairing steps, link problems, then the glucose alerts. The black low screen does not depend on the bar. `PUMP OK` shows only when nothing else is wrong.
+
+A black strip along the full height of the screen jumps between the left and right edges on every refresh (at least once a minute), and `NOW` shows the pump's time. If the strip stops jumping or `NOW` is behind the pump's clock, the screen is frozen: trust the pump. A short press of the button forces a full refresh to clear ghosting. To turn the reader off, hold the button for 3 s, let go, and hold it again within 10 s; let go once `OFF` shows (it sleeps only after the release).
 
 ## Bench checklist (hardware and pump needed)
 
@@ -130,9 +148,12 @@ Hardware first, before the pump:
 
 - [ ] Boot screen shows `NO DATA` within about 2 s of power-on (measure); the image is the right way up (else set `EPD_FLIP` in `src/epd.c`).
 - [ ] Button: GPIO21 reads low when pressed (internal pull-up assumed).
-- [ ] Off: a 3 s hold while riding shows `OFF` and sleeps after the release (measure the sleep current); a press wakes it straight back to riding, not setup, and it reconnects without a code.
-- [ ] Battery: compare `battery N mV` in the log with a meter; adjust `VBAT_SCALE` in `src/board.h`. Then measure the voltage under load where the cell is nearly empty and set `VBAT_LOW_MV`.
-- [ ] Pull the battery mid-refresh: the next boot erases the old value.
+- [ ] Off: one 3 s hold shows `HOLD AGAIN = OFF`, which clears after 10 s; a second hold within 10 s shows `OFF` and sleeps after the release (measure the sleep current). A press wakes it straight back to riding, not setup, and it reconnects without a code.
+- [ ] Battery calibration: open the setup page, measure the battery at the board's battery connector with a meter, type the reading in mV and press Calibrate. The page shows the new voltage; measure again and compare. The nominal divider scale is 4.900; a result outside 4.0-6.0 is refused as a wrong reading or a wiring fault.
+- [ ] Battery cut: discharge under load to the end and confirm `OFF - BATTERY` shows **before** the cell's protection circuit trips (read `battery N mV` in the log). If not, raise `VBAT_LOW_MV` in `components/core/include/policy.h`. The stop needs 3 low readings a minute apart, 100 mV lower below 0 °C.
+- [ ] Temperature: put a thermometer in the closed case next to the board, ride mode for 30 min, and compare it with the log line `air ~N C (die M C)`, at room temperature and in a fridge. Set `DIE_TO_AIR_OFFSET_C` in `src/board.h` to die minus air.
+- [ ] Frozen-screen look: pull the battery while a reading shows, and look from riding distance at what a frozen screen looks like (the strip stops jumping, `NOW` falls behind). The next boot erases the old value.
+- [ ] With [the hold-up](../../hardware/holdup/README.md) fitted: its bench test, ending with a battery pull that draws `NO DATA`, `POWER LOST`.
 - [ ] Partial refresh is clean (the LUT comes from heltec-eink-modules); full refresh every 5 partials or on a state change.
 - [ ] Brown-out at 2.67 V does not trip during refresh plus radio on a sagging cell.
 
@@ -153,16 +174,43 @@ Hardware first, before the pump:
 - [ ] Reset the ESP32: reconnect uses rounds 3 and 4.
 - [ ] Walk 30 m away with the pump and back: recovery within 60 s.
 - [ ] Compare the arrow with the pump's own (report 11 item 6).
+- [ ] Alert icons: log the HomeScreenMirror `cgmAlertIcon` while the pump shows its low and high alerts. The firmware assumes 16 = low and 17 = high (PumpX2); if the pump sends other codes, fix `ALERT_ICON_LOW`/`ALERT_ICON_HIGH` in `view.h`.
+- [ ] Low screen: with the threshold raised above the current value on the setup page, the screen turns black; set it back.
+- [ ] A G7 sensor, if used: repeat the sensor checks through warm-up and the end of a session, and compare `WARMUP`, `SENSOR OFF` and `NO CGM` with the pump (see Known limits).
+- [ ] RSSI by position: sit on the bike in riding position with the pump in a chest pocket, a trouser pocket and a hip pack. Read the `rssi` log lines (once a minute), or the last ride summary on the setup page.
+- [ ] Reconnect time: reset the reader and time rounds 3 and 4 in the log against the 5 s step timeout (they now run at 240 MHz).
 
-**M4** (open questions, report 11): re-pair the Tandem app afterwards and see whether the reader's secret still works; pump reboot; the secret still works after 7 days.
+**M4** (open questions, report 11), before deciding the pairing workflow:
 
-**M6** (power): measure the average current with BLE connected on a USB power meter. Automatic light sleep is on from the start (main crystal as the BLE sleep clock, so it works whether or not the 32.768 kHz crystal is fitted). If a 24 h soak shows more link drops than with it off, set `.light_sleep_enable = false` in `src/power.c`.
+1. Pair the reader, then pair the Tandem app: does the reader still connect?
+2. The reverse order.
+3. Pump reboot. A rejected secret is now kept for 3 tries, 5 minutes apart, before it is erased: log what happens.
+4. The secret still works after 7 days.
+5. Count the pairings needed per ride, and note any pump Bluetooth errors.
 
-**M8** (rides): three real rides including one below 5 C. Afterwards, read the reset log on the setup page (vibration resets show as brown-out or watchdog).
+**M6** (power): 24 h on a USB power meter, connected to faketandem or the pump: average current and link drops (from the ride summary). Automatic light sleep is off. Repeat with `.light_sleep_enable = true` in `power_riding()` (`src/power.c`), and keep it on only if the drops do not increase.
+
+**Trail tests** (moonshot review section 3), powered and riding unless stated:
+
+- [ ] Shaker: 2 h clamped to a board on an orbital sander or a jigsaw with the blade removed. Pass: no new entries in the reset log and no `NO PUMP LINK` from vibration alone.
+- [ ] Freezer: 1 h at -10 °C. Log the refresh times, BUSY timeouts and battery sag; `COLD` shows below 0 °C (air estimate).
+- [ ] Sun soak on a hot day with a thermometer in the case: the panel is rated to 50 °C.
+- [ ] Submersion: powered off, a paper towel inside, 1 m for 30 min; then a garden hose from all sides. Check the towel. Fridge to sun for fogging.
+- [ ] Drop: from bar height onto grass and gravel, in the case. It reboots to `NO DATA` and redraws. After any crash, press the button: if a full refresh does not visibly redraw, the panel is dead.
+- [ ] Glance test: midday sun at the riding tilt, standing, with gloves and goggles. Tell current, `OLD`, `---` and the black low screen apart in under 1 s.
+
+**M8** (rides):
+
+1. A short local loop with the pump in a chest pocket.
+2. The same loop with the pump in a trouser pocket.
+3. A ride below 5 °C.
+4. A wet or muddy ride, then check inside the case for moisture.
+
+After each ride, open the setup page and read the last ride summary (link time, drops, longest gap, RSSI, low battery, resets; vibration resets show as brown-out or watchdog in the reset log). Check the mount's pivot paint mark.
 
 ## Troubleshooting
 
-- **`PAIR AGAIN`**: the pump rejected the stored secret during login (step 4 mismatch or ErrorResponse 9), or the Bluetooth bond was lost twice. On the pump, remove the reader from the paired devices, then pair again from the setup page.
+- **`PAIR AGAIN`**: the pump rejected the stored secret during login (step 4 mismatch or ErrorResponse 9), or the Bluetooth bond was lost twice. The reader keeps the secret and tries again every 5 minutes; after the third rejection in a row it erases it. A pump reboot can cause a rejection that clears on the next try. If it stays: on the pump, remove the reader from the paired devices, then pair again from the setup page.
 - **`PAIRING FAILED`**: the code was wrong or expired, or three attempts in 10 minutes failed. Open Pair Device on the pump again for a fresh code and restart setup. The limit protects the pump's Bluetooth module (report 10 #13).
 - **`PAIRING PROBLEM`**: five logins in a row with the stored secret failed; the reader keeps trying. A pump reboot can cause this for a while. Right after pairing it means the pairing could not be saved to flash: the reader works until it is switched off, then needs pairing again.
 - **`OTHER APP`**: another app answered on the link. The reader backs off for a minute at a time; unpair or close the other app.
@@ -171,7 +219,9 @@ Hardware first, before the pump:
 
 ## Known limits
 
-- Unverified until the bench: panel orientation, button polarity, battery scale, the partial-refresh LUT on this panel, everything in report section 11.
-- The cold-refresh policy reads the ESP32-S3's own temperature sensor (the panel's sensor needs a SPI read the board does not wire). It reads warmer than the air.
-- The ride graph lives in RAM and is lost on any restart (report 7.5's RTC mirror is not built).
+- Unverified until the bench: panel orientation, button polarity, battery scale, the partial-refresh LUT on this panel, the pump's alert icon codes, everything in report section 11.
+- The cold-refresh policy reads the ESP32-S3's own temperature sensor (the panel's sensor needs a SPI read the board does not wire). It runs warmer than the air; `DIE_TO_AIR_OFFSET_C` (5 °C until calibrated) is subtracted.
+- The ride graph and the ride summary are kept in RTC memory with a checksum, so a watchdog, panic or brown-out reset carries them on. A power loss or a wake from `OFF` starts a new ride. The summary is written to flash once, when the reader stops.
+- Without the hold-up, a sudden battery loss freezes the last screen. The strip and `NOW` are the only clue.
+- CGM session states (`CGMStatus.sessionState` 0-3) are mapped from G6-era captures. A value that is valid and at most 15 minutes old is shown whatever the session state says; the state only names the reason when no value is shown (0 or 3 `SENSOR OFF`, 1 `WARMUP`, anything else `NO CGM`). On a G7, warm-up and the grace period may map differently, and the screen could show `NO CGM` where `WARMUP` is meant. That fails toward `---`, which is safe: check it at M3.
 - `ble_gatts_stop` is stubbed in `ble.c` to work around an ESP-IDF 5.5.0 link error in central-only NimBLE builds.

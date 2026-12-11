@@ -5,6 +5,7 @@
 
 #include "board.h"
 #include "display.h"
+#include "esp_bt.h"
 #include "driver/gpio.h"
 #include "esp_log.h"
 #include "esp_random.h"
@@ -23,6 +24,8 @@
 #include "power.h"
 #include "render.h"
 #include "session.h"
+#include "stats.h"
+#include "store.h"
 #include "view.h"
 
 static const char *TAG = "ride";
@@ -95,6 +98,7 @@ static struct {
     bool sess_active;
     pump_data_t pump;
     int attempt, auth_fail_consec;
+    int secret_rejects; /* logins that rejected the stored secret since the last good one (W9) */
     bool bond_retry_done;
     ratelim_t pair_attempts;
     enum link_problem problem;
@@ -106,6 +110,15 @@ static struct {
 } S;
 
 static int64_t now_ms(void) { return esp_timer_get_time() / 1000; }
+
+/* A full-screen message on the way to a restart or deep sleep. display_message() can block for
+ * a cold full refresh plus a retry (up to 25 s), longer than the 10 s task watchdog this task
+ * is subscribed to, so leave the watchdog first (moonshot W15). Never returns to riding. */
+static void stop_screen(const char *title, const char *line2, const char *line3)
+{
+    esp_task_wdt_delete(NULL);
+    display_message(title, line2, line3);
+}
 
 static void set_state(enum st st, int64_t deadline)
 {
@@ -321,7 +334,7 @@ static void stack_restart(void)
 {
     ESP_LOGW(TAG, "BLE stack deinit/reinit");
     if (nimble_port_stop() != 0) { /* a live host cannot be re-initialised: restart cleanly */
-        display_message("NO DATA", "RESTARTING", NULL);
+        stop_screen("NO DATA", "RESTARTING", NULL);
         esp_restart();
     }
     nimble_port_deinit();
@@ -443,8 +456,10 @@ static void teardown(int64_t now, const char *why)
 static void begin_session(int64_t now)
 {
     session_io_t io = {io_write, io_qe_clear, io_log, NULL, io_rng, NULL};
-    if (S.have_code)
-        power_boost(true);
+    /* 240 MHz for every login, not only code pairing: rounds 3 and 4 at 40-80 MHz are unmeasured
+     * against the 5 s step timeout (moonshot section 3, BLE), and a fast reconnect is worth a few
+     * seconds of current. Released at on_ready or on link loss. */
+    power_boost(true);
     if (session_start(&S.sess, &io, &S.pump, S.have_code ? S.code : NULL, S.have_secret ? S.pair.secret : NULL, now)) {
         session_end(&S.sess);
         power_boost(false);
@@ -502,9 +517,14 @@ static void on_session_result(enum sess_result r, int64_t now)
         if (S.have_code) { /* the code was wrong or expired */
             S.have_code = false;
             S.problem = LP_PAIRING_FAILED;
-        } else {
+        } else if (secret_should_erase(++S.secret_rejects)) {
             forget_secret();
             S.problem = LP_PAIR_AGAIN;
+        } else { /* W9: maybe a pump reboot; keep the secret, retry slowly (controlX2#159 limits) */
+            ESP_LOGW(TAG, "stored secret rejected (%d of %d): retry in %d min", S.secret_rejects,
+                     SECRET_REJECTS_MAX, SECRET_RETRY_MS / 60000);
+            S.problem = LP_PAIR_AGAIN;
+            S.backoff_extra_ms = SECRET_RETRY_MS;
         }
         S.pairing_step = NULL;
         teardown(now, "authentication rejected");
@@ -526,10 +546,12 @@ static void on_ready(int64_t now)
     S.link_up = true;
     S.attempt = 0;
     S.auth_fail_consec = 0;
+    S.secret_rejects = 0;
     S.not_ready_since = 0;
     S.bond_retry_done = false;
     S.problem = LP_NONE; /* authenticated: whatever went wrong before is over */
     power_boost(false);
+    ESP_LOGI(TAG, "link up: tx power level %d (11 = +9 dBm)", (int)esp_ble_tx_power_get(ESP_BLE_PWR_TYPE_DEFAULT));
     /* Steady riding: 50-100 ms interval, latency 0, 6 s supervision (report 5.2). A refusal is harmless. */
     struct ble_gap_upd_params up = {.itvl_min = 40, .itvl_max = 80, .latency = 0, .supervision_timeout = 600};
     int rc = ble_gap_update_params(S.conn, &up);
@@ -693,7 +715,7 @@ static void supervise(int64_t now)
         case ST_TERMINATING: link_lost(now); break; /* never got the disconnect event */
         case ST_WAIT_SYNC: /* the controller never synced: only a restart helps */
             ESP_LOGE(TAG, "no BLE host sync: restart");
-            display_message("NO DATA", "RESTARTING", NULL);
+            stop_screen("NO DATA", "RESTARTING", NULL);
             esp_restart();
             break;
         default: teardown(now, "step timeout"); break;
@@ -719,7 +741,7 @@ static void supervise(int64_t now)
             if (S.conn != BLE_HS_CONN_HANDLE_NONE)
                 ble_gap_terminate(S.conn, BLE_ERR_REM_USER_CONN_TERM);
             vTaskDelay(pdMS_TO_TICKS(500));
-            display_message("NO DATA", "RESTARTING", NULL);
+            stop_screen("NO DATA", "RESTARTING", NULL);
             esp_restart();
         }
         if (down > STACK_RESET_MS && now - S.last_stack_reset > STACK_RESET_MS) {
@@ -744,9 +766,24 @@ static void controlled_stop_lowbatt(int mv)
     char v[16];
     snprintf(v, sizeof v, "%d.%02d V", mv / 1000, mv % 1000 / 10);
     end_link();
-    display_message("OFF - BATTERY", "CHARGE ME", v);
+    stop_screen("OFF - BATTERY", "CHARGE ME", v);
+    store_save_ride();
     rtc_set_lowbatt(true);
     power_deep_sleep(LOWBATT_RECHECK_S);
+}
+
+/* Hold-up (G9): the battery is gone and the supercap is running the board. Draw NO DATA first,
+ * the only thing that matters with seconds of energy left; no link teardown, no flash write
+ * (the summary is saved at the next boot). */
+static void power_lost_stop(void)
+{
+    ESP_LOGE(TAG, "battery side lost: power-loss stop on the hold-up supercap");
+    ride_stats_t *st = rtc_stats();
+    if (st->power_lost < 255)
+        st->power_lost++;
+    rtc_ride_commit();
+    stop_screen("NO DATA", "POWER LOST", "CHECK BATTERY");
+    power_power_lost();
 }
 
 void ride_run(const pairing_t *pairing, const char *code)
@@ -768,7 +805,8 @@ void ride_run(const pairing_t *pairing, const char *code)
         S.pairing_step = "SCANNING";
     }
     S.problem = S.have_secret || S.have_code ? LP_NONE : LP_NOT_PAIRED;
-    bool mmol = store_mmol();
+    bool mmol = store_mmol(), holdup = store_holdup();
+    int low_mgdl = store_low_mgdl();
 
     evq = xQueueCreate(24, sizeof(ev_t));
     power_riding();
@@ -780,13 +818,17 @@ void ride_run(const pairing_t *pairing, const char *code)
     gpio_config(&btn);
 
     static fb_t fb;
-    static ride_t ride;
     static view_t last_view;
-    int64_t last_draw = 0, last_batt = -60000;
+    ride_t *ride = rtc_ride(); /* RTC mirror: a reset mid-ride keeps the graph (G7) */
+    ride_stats_t *st = rtc_stats();
+    int64_t last_draw = 0, last_batt = -60000, last_tick = now_ms(), last_rssi = 0;
     uint32_t last_reading = 0;
     unsigned live = 0;
-    bool low_batt = false;
+    bool low_batt = false, pruned = false;
     button_t btn_state = {0};
+    offreq_t offreq = {0};
+    batt_t batt = {0};
+    holdup_t hold = {0};
     ev_t e;
 
     for (;;) {
@@ -797,13 +839,30 @@ void ride_run(const pairing_t *pairing, const char *code)
             handle(&e, now);
         supervise(now);
 
-        if (now - last_batt >= 60000) {
+        if (holdup && holdup_update(&hold, power_battery_present()))
+            power_lost_stop();
+
+        stats_tick(st, S.link_up, (uint32_t)(now - last_tick));
+        last_tick = now;
+        if (S.link_up && now - last_rssi >= 60000) { /* G5: link quality once a minute */
+            int8_t rssi;
+            last_rssi = now;
+            if (ble_gap_conn_rssi(S.conn, &rssi) == 0) {
+                stats_rssi(st, rssi);
+                ESP_LOGI(TAG, "rssi %d dBm", rssi);
+            }
+        }
+
+        /* G3: one battery reading a minute, never during a refresh (sag); at most 10 s late. */
+        if (now - last_batt >= 60000 && (!display_busy() || now - last_batt >= 70000)) {
             last_batt = now;
-            int mv = power_vbat_mv();
-            ESP_LOGI(TAG, "battery %d mV, chip %d C, state %s", mv, display_temp_c(), ST_NAME[S.st]);
-            if (mv > 0 && mv < VBAT_LOW_MV)
+            int mv = power_vbat_mv(), air = display_temp_c();
+            ESP_LOGI(TAG, "battery %d mV, air ~%d C (die %d C), state %s", mv, air, display_die_c(), ST_NAME[S.st]);
+            stats_power(st, mv, air);
+            enum batt_state bs = batt_update(&batt, mv, air);
+            if (bs == BATT_STOP)
                 controlled_stop_lowbatt(mv);
-            low_batt = mv > 0 && mv < VBAT_RESUME_MV;
+            low_batt = bs == BATT_WARN;
             rtc_set_uptime((uint32_t)(now / 1000));
         }
 
@@ -813,28 +872,41 @@ void ride_run(const pairing_t *pairing, const char *code)
             display_force_full();
             force = true;
         }
-        if (b == BTN_HOLD || auto_off_due(S.link_up, S.link_down_since, now)) {
-            ESP_LOGW(TAG, "off: %s", b == BTN_HOLD ? "button held" : "no pump link for 3 h");
+        bool off = off_confirm(&offreq, b, now); /* W17: a second hold after a release */
+        if (off || auto_off_due(S.link_up, S.link_down_since, now)) {
+            ESP_LOGW(TAG, "off: %s", off ? "button held twice" : "no pump link for 3 h");
             end_link();
-            power_off(b == BTN_HOLD ? NULL : "NO PUMP 3 HOURS");
+            store_save_ride();
+            power_off(off ? NULL : "NO PUMP 3 HOURS");
         }
 
+        if (!pruned && S.pump.have_clock) { /* the RTC graph against this pump's clock */
+            ride_prune_future(ride, (uint32_t)pump_now(&S.pump, now));
+            pruned = true;
+        }
         bool new_reading = false;
-        if (S.pump.have_egv && S.pump.egv.reading_time != last_reading) {
+        if (S.pump.have_egv && S.pump.egv.reading_time && S.pump.egv.reading_time != last_reading) {
             last_reading = S.pump.egv.reading_time;
             new_reading = true;
-            if (S.pump.egv.status == EGV_VALID)
-                ride_add(&ride, last_reading, S.pump.egv.mgdl);
+            uint8_t es = S.pump.egv.status;
+            if (es == EGV_VALID || es == EGV_LOW || es == EGV_HIGH) { /* W16: LO/HI at the floor/ceiling */
+                ride_add(ride, last_reading, es == EGV_LOW ? RIDE_LO_MGDL : es == EGV_HIGH ? RIDE_HI_MGDL
+                                                                                       : S.pump.egv.mgdl);
+                stats_reading(st);
+            }
         }
         ui_in_t in = {.pump = &S.pump, .link_up = S.link_up, .link_down_since_ms = S.link_down_since,
                       .problem = S.problem, .pairing_step = S.pairing_step, .low_batt = low_batt,
-                      .cold = display_temp_c() < COLD_WARN_C, .mmol = mmol};
+                      .cold = display_temp_c() < COLD_WARN_C, .mmol = mmol, .low_mgdl = low_mgdl,
+                      .off_armed = off_armed(&offreq, now)};
         view_t v;
         view_compute(&in, now, &v);
+        stats_low(st, v.alert == GA_LOW);
+        rtc_ride_commit();
         if (force || new_reading || memcmp(&v, &last_view, sizeof v) || now - last_draw >= 60000) {
             last_view = v;
             last_draw = now;
-            render_main(&fb, &v, &ride, pump_now(&S.pump, now), live++);
+            render_main(&fb, &v, ride, pump_now(&S.pump, now), live++);
             display_frame(&fb, v.current, new_reading);
         }
     }

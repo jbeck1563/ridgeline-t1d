@@ -87,7 +87,7 @@ Answered by the protocol investigation, [`docs/dirtbike-reader-protocol.md`](dir
 
 A small standalone ESP32 on the handlebar that shows blood sugar while riding.
 
-**Scope.** Ride-only and display-only: current glucose, trend arrow, data age, and a short on-screen graph of the current ride. Long-term history, uploading to Ridgeline, LTE and anything off the bike are out of scope; they are separate, later tools. There is no vibration, no LED and no buzzer (a buzzer is inaudible over the engine in any case): pump and CGM alarms remain the alerts.
+**Scope.** Ride-only and display-only: current glucose, trend arrow, data age, and a short on-screen graph of the current ride. Long-term history, uploading to Ridgeline, LTE and anything off the bike are out of scope; they are separate, later tools. There is no vibration, no LED and no buzzer (a buzzer is inaudible over the engine in any case): pump and CGM alarms remain the alerts. The screen itself is the only extra signal: a low reading turns it fully black.
 
 **Behaviour.**
 

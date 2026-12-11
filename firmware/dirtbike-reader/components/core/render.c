@@ -203,6 +203,13 @@ static void spark(fb_t *fb, const ride_t *r, int64_t now, int x, int y, int w, i
     }
 }
 
+/* Live-ness strip (moonshot G6): full height, STRIP_W wide, on the left or right edge,
+ * swapping sides on every refresh (at least once a minute). Content keeps MARGIN clear. */
+#define STRIP_W 6
+#define MARGIN 9
+#define COL_X 202 /* right column: arrow, now clock, graph */
+#define COL_W (FB_W - MARGIN - COL_X)
+
 void render_main(fb_t *fb, const view_t *v, const ride_t *ride, int64_t pump_time, unsigned live_tick)
 {
     memset(fb->px, 0, sizeof fb->px);
@@ -211,36 +218,43 @@ void render_main(fb_t *fb, const view_t *v, const ride_t *ride, int64_t pump_tim
     if (v->bar_alert)
         rect(fb, 0, 0, FB_W, 20, 1);
     int fg = !v->bar_alert;
-    int x = text(fb, 3, 3, v->clock[0] ? v->clock : "--:--", 2, fg);
+    int x = text(fb, MARGIN, 3, v->clock[0] ? v->clock : "--:--", 2, fg);
     int bw = text_w(v->bar, 2);
-    if (v->age[0] && x + 6 + text_w(v->age, 2) + 12 + bw <= FB_W - 3) /* the clock always stays */
+    if (v->age[0] && x + 6 + text_w(v->age, 2) + 12 + bw <= FB_W - MARGIN) /* the clock always stays */
         text(fb, x + 6, 3, v->age, 2, fg);
-    text(fb, FB_W - 3 - bw, 3, v->bar, 2, fg);
+    text(fb, FB_W - MARGIN - bw, 3, v->bar, 2, fg);
     if (!v->bar_alert)
         rect(fb, 0, 21, FB_W, 2, 1);
 
-    /* Big value, left area x 0..196, y 26..116. */
+    /* Big value, left area x MARGIN..197, y 28..117. */
     const char *s = v->big == BIG_VALUE ? v->digits : v->big == BIG_LO ? "LO" : v->big == BIG_HI ? "HI" : "---";
-    int w = big_w(s);
-    big(fb, (198 - w) / 2 > 2 ? (198 - w) / 2 : 2, 28, s, v->outlined);
+    int w = big_w(s), area = 198 - MARGIN;
+    big(fb, MARGIN + (area - w > 0 ? (area - w) / 2 : 0), 28, s, v->outlined);
     if (v->sub[0]) { /* reason under the dashes; split in two lines if too wide */
         char a[32], *b = NULL;
         snprintf(a, sizeof a, "%s", v->sub);
-        if (text_w(a, 2) > 194 && ((b = strstr(a, " (")) || (b = strrchr(a, ' '))))
+        if (text_w(a, 2) > area - 4 && ((b = strstr(a, " (")) || (b = strrchr(a, ' '))))
             *b++ = 0;
-        rect(fb, 0, 88, 198, 34, 0);
-        text(fb, (198 - text_w(a, 2)) / 2, b ? 90 : 100, a, 2, 1);
+        rect(fb, MARGIN, 88, area, 34, 0);
+        text(fb, MARGIN + (area - text_w(a, 2)) / 2, b ? 90 : 100, a, 2, 1);
         if (b)
-            text(fb, (198 - text_w(b, 2)) / 2, 107, b, 2, 1);
+            text(fb, MARGIN + (area - text_w(b, 2)) / 2, 107, b, 2, 1);
     }
 
-    /* Right column: arrow on top, 2 h sparkline below. */
-    trend(fb, v->arrow, 202, 26, 90, 56);
-    rect(fb, 200, 84, 96, 1, 1);
-    spark(fb, ride, pump_time, 202, 86, 92, 40);
+    /* Right column: arrow, the pump clock now (G6), 2 h sparkline. */
+    trend(fb, v->arrow, COL_X, 25, COL_W, 44);
+    const char *now = v->now[0] ? v->now : "--:--";
+    int nx = COL_X + (COL_W - (text_w("NOW", 1) + 4 + text_w(now, 2))) / 2;
+    nx = text(fb, nx, 79, "NOW", 1, 1) + 3;
+    text(fb, nx, 72, now, 2, 1);
+    rect(fb, COL_X - 2, 88, COL_W + 2, 1, 1);
+    spark(fb, ride, pump_time, COL_X, 90, COL_W, 37);
 
-    /* Live-ness marker: steps on every refresh, so a frozen screen shows it. */
-    rect(fb, 4 + (int)(live_tick % 8) * 24, 123, 16, 5, 1);
+    rect(fb, live_tick & 1 ? FB_W - STRIP_W : 0, 0, STRIP_W, FB_H, 1);
+
+    if (v->alert == GA_LOW) /* G1: the most dangerous state is the most different shape */
+        for (int i = 0; i < FB_BYTES; i++)
+            fb->px[i] ^= 0xFF;
 }
 
 static void fit_line(fb_t *fb, int y, int h, const char *s, int on)

@@ -22,17 +22,20 @@ static TaskHandle_t task;
 static fb_t pending, shown;
 static bool have_pending, pend_current, pend_new, pend_full_req, force_full, last_current, shown_valid;
 static temperature_sensor_handle_t tsens;
-static volatile int temp_c = 20;
+static volatile int die_c = 20 + DIE_TO_AIR_OFFSET_C;
+static volatile bool busy;
 
-static int read_temp(void)
+static int read_temp(void) /* estimated air temperature (board.h) */
 {
     float t;
     if (tsens && temperature_sensor_get_celsius(tsens, &t) == ESP_OK)
-        temp_c = (int)t;
-    return temp_c;
+        die_c = (int)t;
+    return die_c - DIE_TO_AIR_OFFSET_C;
 }
 
-int display_temp_c(void) { return temp_c; }
+int display_temp_c(void) { return die_c - DIE_TO_AIR_OFFSET_C; }
+int display_die_c(void) { return die_c; }
+bool display_busy(void) { return busy; }
 
 static void run(void *arg)
 {
@@ -65,12 +68,14 @@ static void run(void *arg)
             continue;
         if (awake)
             esp_pm_lock_acquire(awake);
+        busy = true;
         bool ok = epd_show(&fb, &shown, full);
         if (!ok) { /* report 8.4: log, re-init once with a full refresh, then give up on this frame */
             ESP_LOGE(TAG, "display fault, retrying with a full refresh");
             ok = epd_show(&fb, &shown, true);
             full = true;
         }
+        busy = false;
         if (awake)
             esp_pm_lock_release(awake);
         shown = fb;

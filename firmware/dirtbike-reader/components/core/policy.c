@@ -1,5 +1,7 @@
 #include "policy.h"
 
+#include <stddef.h>
+
 uint32_t backoff_ms(int attempt)
 {
     static const uint32_t steps[] = {500, 1000, 2000, 4000, 8000};
@@ -54,4 +56,50 @@ enum button_ev button_update(button_t *b, bool down, int64_t now, int64_t hold_m
 bool auto_off_due(bool link_up, int64_t link_down_since, int64_t now)
 {
     return !link_up && now - link_down_since >= AUTO_OFF_MS;
+}
+
+bool off_armed(const offreq_t *o, int64_t now) { return o->armed_until && now < o->armed_until; }
+
+bool off_confirm(offreq_t *o, enum button_ev ev, int64_t now)
+{
+    if (o->armed_until && now >= o->armed_until)
+        o->armed_until = 0;
+    if (ev != BTN_HOLD)
+        return false;
+    if (o->armed_until) /* button_update gives one hold per press: this one followed a release */
+        return true;
+    o->armed_until = now + OFF_CONFIRM_MS;
+    return false;
+}
+
+enum batt_state batt_update(batt_t *b, int mv, int air_c)
+{
+    if (mv > 0) {
+        int stop = VBAT_LOW_MV - (air_c < BATT_COLD_C ? VBAT_COLD_ALLOW_MV : 0);
+        b->below = mv < stop ? b->below + 1 : 0;
+        b->avg_mv = b->avg_mv ? (2 * b->avg_mv + mv) / 3 : mv;
+    }
+    if (b->below >= LOWBATT_SAMPLES)
+        return BATT_STOP;
+    return b->avg_mv && b->avg_mv < VBAT_RESUME_MV ? BATT_WARN : BATT_OK;
+}
+
+bool holdup_update(holdup_t *h, bool present)
+{
+    h->lost = present ? 0 : h->lost + 1;
+    return h->lost >= HOLDUP_LOST_SAMPLES;
+}
+
+bool secret_should_erase(int rejects) { return rejects >= SECRET_REJECTS_MAX; }
+
+int batt_percent(int mv)
+{
+    static const int T[][2] = {{4200, 100}, {4100, 90}, {4000, 78}, {3900, 64}, {3800, 48},
+                               {3750, 38}, {3700, 28}, {3650, 18}, {3600, 10}, {3500, 4}, {VBAT_LOW_MV, 0}};
+    if (mv >= T[0][0])
+        return 100;
+    for (size_t i = 1; i < sizeof T / sizeof T[0]; i++)
+        if (mv >= T[i][0])
+            return T[i][1] + (mv - T[i][0]) * (T[i - 1][1] - T[i][1]) / (T[i - 1][0] - T[i][0]);
+    return 0;
 }

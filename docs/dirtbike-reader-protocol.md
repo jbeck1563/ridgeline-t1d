@@ -471,6 +471,8 @@ Hardware facts (from the platform research; panel datasheet `resource.heltec.cn/
 
 Exactly the table in section 7.2. Every state that is not "current" changes the screen shape (inverted bar, outlined or removed digits), not only a word, so it is recognisable in a glance at speed. A gloved, vibrating rider reads shapes, not text.
 
+Added after the moonshot review (G1, G2, G6), still display only: a value at or below the low threshold (default 3.9 mmol/L, set on the setup page), `LO`, or the pump's LOW alert icon for the current reading turns the **whole screen** black with white digits and the bar `LOW GLUCOSE`. `FALLING FAST` and `HIGH GLUCOSE` take the bar only. `PUMP OK` never shows beside any of them. The live-ness marker is now a 6 px strip over the full height, jumping between the left and right edges on every refresh, and the pump's current time shows as `NOW 14:34` under the arrow. The firmware README has the full screen table.
+
 ### 8.3 Refresh strategy
 
 - Partial refresh for the age text and live-ness marker once a minute, and for a new reading.

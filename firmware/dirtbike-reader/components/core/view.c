@@ -35,6 +35,20 @@ static void bar(view_t *v, const char *text)
     }
 }
 
+int mmol_tenths(int mgdl) { return (mgdl * 10 + 9) / 18; /* mg/dL / 18, rounded to 0.1 */ }
+
+/* CGMStatus.sessionState (report 3): 0 stopped, 1 start pending, 2 active, 3 stop pending.
+ * Captured on G6; a G7 may use the states differently (moonshot W13), so the state only
+ * explains a missing reading and never hides one the pump itself shows. */
+static const char *sensor_reason(int session)
+{
+    switch (session) {
+    case 0: case 3: return "SENSOR OFF";
+    case 1: return "WARMUP";
+    default: return NULL; /* active, unknown (-1) or a state this firmware does not know */
+    }
+}
+
 void view_compute(const ui_in_t *in, int64_t now_ms, view_t *v)
 {
     static const char *const PROBLEM[] = {
@@ -46,6 +60,8 @@ void view_compute(const ui_in_t *in, int64_t now_ms, view_t *v)
     memset(v, 0, sizeof *v);
     v->big = BIG_DASHES;
 
+    if (in->off_armed)
+        bar(v, "HOLD AGAIN = OFF");
     if (in->pairing_step)
         bar(v, in->pairing_step);
     if (in->problem != LP_NONE)
@@ -61,7 +77,10 @@ void view_compute(const ui_in_t *in, int64_t now_ms, view_t *v)
     }
 
     int64_t pn = pump_now(p, now_ms);
-    if (p->have_egv)
+    if (pn >= 0)
+        hhmm(v->now, (uint32_t)pn);
+    bool timed = p->have_egv && p->egv.reading_time != 0; /* 0: the pump has no reading (W14) */
+    if (timed)
         hhmm(v->clock, p->egv.reading_time);
     if (!p->have_egv || pn < 0) {
         snprintf(v->sub, sizeof v->sub, "%s", p->have_egv ? "SYNCING" : "NO DATA");
@@ -69,52 +88,72 @@ void view_compute(const ui_in_t *in, int64_t now_ms, view_t *v)
         goto tail;
     }
 
+    const char *sensor = sensor_reason(p->cgm_session);
+    int st = p->egv.status;
+    if (!timed || (st != EGV_VALID && st != EGV_LOW && st != EGV_HIGH)) {
+        snprintf(v->sub, sizeof v->sub, "%s", sensor ? sensor : "NO CGM");
+        bar(v, v->sub);
+        goto tail;
+    }
+
     int64_t age = pn - (int64_t)p->egv.reading_time;
     if (age < 0)
         age = 0;
-    int age_min = age / 60 > 999 ? 999 : (int)(age / 60);
-    snprintf(v->age, sizeof v->age, "%um", (unsigned)age_min % 1000);
+    int64_t age_min = age / 60;
+    if (age_min > 999)
+        snprintf(v->age, sizeof v->age, ">999m");
+    else
+        snprintf(v->age, sizeof v->age, "%um", (unsigned)age_min % 1000u);
 
     if (age > OLD_MAX_S) {
-        snprintf(v->sub, sizeof v->sub, "LAST %s (%u MIN)", v->clock, (unsigned)age_min % 1000);
-        bar(v, "NO CURRENT DATA");
+        if (sensor) /* the sensor's reason first (W14) */
+            snprintf(v->sub, sizeof v->sub, "%s", sensor);
+        else if (age_min > 999)
+            snprintf(v->sub, sizeof v->sub, "LAST %s (>999 MIN)", v->clock);
+        else
+            snprintf(v->sub, sizeof v->sub, "LAST %s (%u MIN)", v->clock, (unsigned)age_min % 1000u);
+        bar(v, sensor ? sensor : "NO CURRENT DATA");
         goto tail;
     }
     bool fresh = age <= FRESH_MAX_S;
     if (!fresh) {
         char b[28];
-        snprintf(b, sizeof b, "OLD %d MIN", age_min);
+        snprintf(b, sizeof b, "OLD %d MIN", (int)age_min);
         bar(v, b);
     }
 
-    static const char *const SESSION[] = {[0] = "SENSOR OFF", [1] = "WARMUP", [3] = "SENSOR OFF"};
-    if (p->cgm_session >= 0 && p->cgm_session != 2 && p->cgm_session <= 3) {
-        snprintf(v->sub, sizeof v->sub, "%s", SESSION[p->cgm_session]);
-        bar(v, v->sub);
-        goto tail;
-    }
-    switch (p->egv.status) {
-    case EGV_VALID:
+    if (st == EGV_VALID) {
         v->big = BIG_VALUE;
         if (in->mmol) {
-            int tenths = (p->egv.mgdl * 10 + 9) / 18; /* mg/dL / 18, rounded to 0.1 */
-            snprintf(v->digits, sizeof v->digits, "%d.%d", tenths / 10 % 100, tenths % 10);
+            unsigned tenths = (unsigned)mmol_tenths(p->egv.mgdl);
+            snprintf(v->digits, sizeof v->digits, "%u.%u", tenths / 10 % 100, tenths % 10);
         } else {
             snprintf(v->digits, sizeof v->digits, "%u", (unsigned)(p->egv.mgdl % 1000));
         }
-        break;
-    case EGV_LOW: v->big = BIG_LO; break;
-    case EGV_HIGH: v->big = BIG_HI; break;
-    default:
-        snprintf(v->sub, sizeof v->sub, "NO CGM");
-        bar(v, "NO CGM");
-        goto tail;
+    } else {
+        v->big = st == EGV_LOW ? BIG_LO : BIG_HI;
     }
     v->outlined = !fresh;
     if (fresh && v->big == BIG_VALUE) /* a trend arrow on old data is misleading */
         v->arrow = p->have_hsm && p->hsm_for_reading == p->egv.reading_time && p->hsm.trend_icon <= 7
                        ? p->hsm.trend_icon
                        : trend_from_rate(p->egv.trend_rate);
+
+    /* Glucose alerts on a shown value (G1, G2): never PUMP OK beside them. */
+    int low = in->low_mgdl > 0 ? in->low_mgdl : LOW_DEFAULT_MGDL;
+    bool icon = p->have_hsm && p->hsm_for_reading == p->egv.reading_time; /* the icon is for this reading */
+    bool at_low = v->big == BIG_VALUE && (in->mmol ? mmol_tenths(p->egv.mgdl) <= mmol_tenths(low)
+                                                   : p->egv.mgdl <= low);
+    if (v->big == BIG_LO || at_low || (icon && p->hsm.alert_icon == ALERT_ICON_LOW)) {
+        v->alert = GA_LOW;
+        bar(v, "LOW GLUCOSE");
+    } else if (fresh && v->arrow == 7 && v->big == BIG_VALUE && p->egv.mgdl < FALL_EMPH_MGDL) {
+        v->alert = GA_FALLING;
+        bar(v, "FALLING FAST");
+    } else if (v->big == BIG_HI || (icon && p->hsm.alert_icon == ALERT_ICON_HIGH)) {
+        v->alert = GA_HIGH;
+        bar(v, "HIGH GLUCOSE");
+    }
 
 tail:
     if (in->low_batt)
@@ -136,4 +175,18 @@ void ride_add(ride_t *r, uint32_t t, uint16_t mgdl)
     r->head = (r->head + 1) % RIDE_MAX;
     if (r->count < RIDE_MAX)
         r->count++;
+}
+
+void ride_prune_future(ride_t *r, uint32_t now)
+{
+    ride_pt_t keep[RIDE_MAX];
+    int k = 0, first = r->count < RIDE_MAX ? 0 : r->head; /* oldest first, so overwrite order holds */
+    for (int i = 0; i < r->count; i++) {
+        const ride_pt_t *q = &r->pt[(first + i) % RIDE_MAX];
+        if (q->t <= now + 300) /* one reading interval of slack */
+            keep[k++] = *q;
+    }
+    memcpy(r->pt, keep, sizeof keep[0] * (size_t)k);
+    r->count = k;
+    r->head = k % RIDE_MAX;
 }
