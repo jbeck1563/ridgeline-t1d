@@ -490,7 +490,7 @@ Added after the moonshot review (G1, G2, G6), still display only: a value at or 
 
 ### 8.5 Constraints for the 3D-files task
 
-- Window: 2 mm clear polycarbonate (UV-stabilised if available) close to the panel (0.8 mm foam tape), flat, matte or anti-glare film optional; keep the full 29 × 67 mm active area visible with no bezel shadow at the riding viewing angle set by the AMPS plate.
+- Window: 3 mm UV-stabilised clear polycarbonate close to the panel (0.8 mm foam tape), flat, matte or anti-glare film optional; keep the full 29 × 67 mm active area visible with no bezel shadow at the riding viewing angle set by the AMPS plate.
 - No metal over the onboard spring antenna.
 - Access to the user button (GPIO21) through the sealed case, operable with gloves (a flexible membrane or a printed TPU dome over the button).
 - Strain relief for the battery lead and the display FPC (vibration).

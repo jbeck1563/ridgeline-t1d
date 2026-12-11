@@ -1,6 +1,6 @@
 // Dirt bike glucose reader enclosure for the Heltec Vision Master E290 (HT-VME290).
 // Units: mm. Render one part with:  openscad -D 'part="body"' -o body.stl enclosure.scad
-// Parts: body, lid, mount_adapter, amps_base, button_boot (TPU), button_plunger,
+// Parts: body, lid, mount_adapter, amps_base, button_boot (TPU), button_plunger, visor,
 //        pane_template, pane_template_2d, assembly.
 //
 // Board frame used throughout (looking at the display, as mounted):
@@ -11,7 +11,7 @@
 // datasheet's "Physical dimensions" page is empty). Check them against your board before printing.
 
 /* [Part] */
-part = "assembly"; // [assembly, body, lid, mount_adapter, amps_base, button_boot, button_plunger, pane_template, pane_template_2d]
+part = "assembly"; // [assembly, body, lid, mount_adapter, amps_base, button_boot, button_plunger, visor, pane_template, pane_template_2d]
 explode = 0;       // assembly only: gap between parts
 tilt = 15;         // assembly only: display tilt toward the rider, degrees
 
@@ -41,7 +41,7 @@ aa_cy = brd_w / 2;      // DKE drawing: equal 3.82 margins
 fpc_y0 = 6; fpc_y1 = 30.6;   // display ribbon wrapping the FPC end, UNCONFIRMED (photo)
 ant_x0 = 67; ant_x1 = 84;    // 2.4 GHz antenna zone at the top edge, USB end, UNCONFIRMED (photo)
 ant_y0 = 30;
-jst_x0 = 81.8; jst_x1 = 87;  // battery MX1.25 socket on the PCB back, UNCONFIRMED (photo)
+jst_x0 = 81.8; jst_x1 = 87;  // battery socket (1.25 mm 2-pin, Heltec: SH1.25-2P) on the PCB back, UNCONFIRMED (photo)
 jst_y0 = 4.2;  jst_y1 = 12.5;
 usb_cy = 18.5;          // USB-C centre on the USB end, on the PCB back, UNCONFIRMED (photo)
 btn_x = [62.5, 69.2, 76.6];  // RST, GPIO21 user button, BOOT on the bottom edge, UNCONFIRMED (photo)
@@ -80,9 +80,9 @@ rim_w = g_in + groove_w + 1.2; // wall at the rim
 rim_h = 6;              // height of the thick rim band
 lid_lip = 1.1;          // window frame on the outer face; the pane seats against it from inside
 pane_gap = 1.8;         // pane to EPD glass
-pane_w = 45; pane_l = 85; pane_t = 2.0; pane_r = 2.0;
+pane_w = 45; pane_l = 85; pane_t = 3.0; pane_r = 2.0; // UV-stabilised polycarbonate
 tape_t = 0.8;           // acrylic foam tape pane-to-lip
-win_w = 33; win_l = 71; win_r = 1.0;
+win_w = 34; win_l = 72; win_r = 1.0; // 5.5 mm tape border on the pane; keeps ~24 deg off-axis view with the 3 mm pane
 pocket_d = pane_t + tape_t;              // pane + tape under the lip
 recess_d = brd_panel_stack + pane_gap;   // lid underside (= PCB front) to the pane
 lid_t = pocket_d + recess_d + lid_lip;
@@ -100,9 +100,22 @@ screw_e = g_in + groove_w + 1.2 + ins_d / 2; // screw centre outside the interio
 lobe_r = ins_d / 2 + 2.4;
 antenna_keepout = 15;   // no brass within this distance of the antenna zone
 
-/* [Optional ports] */
-usb_panel = "none";     // [none, knockout, hole] D-hole for an IP67 USB-C panel jack, USB end wall
-usb_d = 15.8; usb_flat = 15.0; usb_z = 14; usb_skin = 0.6;
+/* [Sealed charging: IP67 USB-C panel jack] */
+usb_panel = "hole";     // [none, knockout, hole] D-hole for the IP67 USB-C panel jack in the USB end wall
+usb_d = 15.8; usb_flat = 15.0; usb_z = 13; usb_skin = 0.6;
+jack_wall = 3.0;        // wall left at the jack by an inside counterbore: match the jack's panel range, UNCONFIRMED
+jack_nut_d = 20; jack_nut_t = 3;   // jack nut across corners and thickness, UNCONFIRMED (measure your jack)
+jack_rear_d = 14; jack_rear_l = 10; // jack body behind the panel face, where the FPC leaves it, UNCONFIRMED
+usb_plug_l = 10; usb_plug_w = 11; usb_plug_h = 4.5; // jack's FPC USB-C plug in the board socket, UNCONFIRMED
+
+/* [Vent, desiccant and hold-up bay] */
+vent = true;            // hole for an adhesive ePTFE vent on the outside of the bottom (rider-side) long wall
+vent_x = 30; vent_z = 9; vent_hole = 3.0;
+vent_pad_d = 12;        // flat needed around the hole for the vent's adhesive ring, UNCONFIRMED (check your vent)
+rib_t = 1.0; rib_h = 8; // floor ribs closing the desiccant pocket and the hold-up bay
+cap_h = 19.5;           // hold-up bay height above the floor (supercap pack, G9)
+
+/* [Other ports] */
 button21 = true;        // sealed glove button for GPIO21: TPU dome boot outside, PETG plunger inside
 btn_z = -1.0;           // side button centre relative to the PCB back face, UNCONFIRMED
 btn_face_y = -0.5;      // button actuator face, past the board edge, UNCONFIRMED (photo)
@@ -125,6 +138,7 @@ ear_gap = tongue_core + 4 * tooth_h + 0.3; // teeth clear when loose; ears flex 
 ear_pivot_h = 11;       // base plate top to pivot
 adapter_t = 5;
 adapter_ins = [[0.5, 8], [0.5, 28.6], [92, 8], [92, 28.6]]; // inserts in floor bosses (board frame)
+lug_l = 8; lug_w = 12; lug_h = 8; lug_hole = 4.0; // lanyard lug under the adapter's FPC end (cord along y)
 boss_d = 6.4; boss_h = 5;
 m3_head_d = 6.0; m3_head_h = 3.2;
 
@@ -137,6 +151,13 @@ grommets = true;        // rubber grommet holes (bottom flange isolates the plat
 grommet_hole = 9.5;     // 3/8 in panel hole
 grommet_panel = 1.6;    // grommet groove width
 grommet_flange_d = 14;
+break_notch = 1.0;      // V-groove depth on both faces of each ear root: the mount breaks there first (0 = off)
+
+/* [Visor: optional clip-on sun shade, two segments] */
+visor_t = 2.0; visor_h = 22; visor_ang = 20; // blade thickness, length, lean over the window from the lid normal
+visor_lip = 4;          // top jaw on the lid's outer face
+visor_hook = 1.2;       // lower jaw hooks this far under the rim, on the rim chamfer
+visor_preload = 0.2;    // jaws closed this much tighter than the lid + rim stack
 
 // ---------------- derived ----------------
 in_x0 = -fpc_gap;
@@ -162,6 +183,12 @@ mid_x = (in_x0 + in_x1) / 2;
 screws = [for (x = [in_x0 + 6, mid_x, in_x1 - 6]) for (y = [in_y0 - screw_e, in_y1 + screw_e]) [x, y]];
 pivot = [mid_x, aa_cy];
 amps_clear = amps_screw == "M5" ? 5.5 : 4.5;
+// USB-end corners beside the jack: hold-up bay on the button side, desiccant pocket on the antenna side
+end_x0 = brd_l + 0.4;                            // past the board and its USB-end pillars
+cap_y1 = adapter_ins[2][1] - boss_d / 2 - 0.4;   // stops short of the mount boss
+desic_y0 = adapter_ins[3][1] + boss_d / 2 + 0.4;
+jack_in = in_x1 + rim_w - jack_wall;             // inner face of the wall at the jack (nut seats here)
+visor_len = mid_x - (in_x0 + 6) - 2 * lobe_r - 1; // fits between two screw lobes
 amps_head_d = amps_screw == "M5" ? 9.5 : 8.5;
 
 function dist_rect(p, x0, x1, y0, y1) =
@@ -180,7 +207,19 @@ echo(str("USB-end pads: ", upad_l, " x ", upad_w, " mm, ", aa_cx + pane_l / 2 - 
          " mm from the pane's short edge, ", upad_y0 - (aa_cy - pane_w / 2), " mm from its long edges"));
 assert(paddle_y0 > in_y0 + 0.8, "plunger paddle does not fit between wall and button");
 echo(str("body ", in_l + 2 * rim_w, " x ", in_w + 2 * rim_w, " x ", body_h, " mm, lid ", lid_t, " mm"));
-echo(str("lid screw length: M3 x ", floor(lid_t + ins_l - 0.5), "; pivot bolt: M5 x ", ceil(2 * ear_t + ear_gap + 2)));
+echo(str("lid screw length: M3 x ", 2 * ceil((lid_t + ins_l - 0.5) / 2), "; pivot bolt: M5 x ", ceil(2 * ear_t + ear_gap + 2)));
+assert(2 * ceil((lid_t + ins_l - 0.5) / 2) - lid_t < ins_l + 1.5, "lid screw longer than its insert hole");
+if (usb_panel != "none") {
+    assert(usb_z - jack_nut_d / 2 >= floor_t && usb_z + jack_nut_d / 2 + 0.5 <= body_h - 1, "jack nut does not fit the end wall height");
+    echo(str("USB jack: ", jack_wall, " mm wall at the jack, jack body ", dist_rect([jack_in - jack_rear_l, aa_cy + jack_rear_d / 2], ant_x0, ant_x1, ant_y0, brd_w),
+             " mm from the antenna zone"));
+}
+if (vent) assert(vent_z - vent_pad_d / 2 >= 0.5 && vent_z + vent_pad_d / 2 <= body_h - rim_h - (rim_w - wall_lo)
+                 && abs(vent_x - (in_x0 + 6)) > lobe_r + vent_pad_d / 2 && abs(vent_x - mid_x) > lobe_r + vent_pad_d / 2,
+                 "vent flat runs into the rim chamfer, the floor or a screw lobe");
+echo(str("hold-up bay ", in_x1 - 0.6 - end_x0, " x ", cap_y1 - in_y0 - 0.6, " x ", cap_h, " mm; desiccant pocket ",
+         in_x1 - 0.6 - end_x0, " x ", in_y1 - 0.6 - desic_y0 - rib_t, " x ", body_h - floor_t - 1, " mm; hold-up bay to antenna ",
+         dist_rect([end_x0, cap_y1], ant_x0, ant_x1, ant_y0, brd_w), " mm"));
 
 // ---------------- helpers ----------------
 module rrect(x0, y0, x1, y1, r) {
@@ -263,6 +302,8 @@ module body_internals() {
         translate([clip_x0, y, 0]) cube([5, 1.2, floor_t + clip_h]);
     // blind boss for the mount adapter inserts (no hole through the floor)
     for (p = adapter_ins) translate(p) cylinder(d = boss_d, h = floor_t + boss_h);
+    // ribs closing the hold-up bay (button side) and the desiccant pocket (antenna side) at the USB end
+    for (y = [cap_y1, desic_y0]) translate([end_x0, y, 0]) cube([in_x1 - end_x0 + 0.5, rib_t, floor_t + rib_h]);
 }
 
 module body() {
@@ -278,10 +319,14 @@ module body() {
         for (s = screws) translate([s[0], s[1], body_h - ins_l - 1.5]) cylinder(d = ins_d, h = ins_l + 2);
         // mount adapter inserts, blind from below
         for (p = adapter_ins) translate([p[0], p[1], -0.01]) cylinder(d = ins_d, h = ins_l + 0.5);
-        if (usb_panel != "none")
+        if (usb_panel != "none") {
             translate([usb_panel == "knockout" ? in_x1 - 0.01 : in_x1 - 1, aa_cy, usb_z]) rotate([0, 90, 0]) rotate([0, 0, 90])
                 linear_extrude(usb_panel == "knockout" ? rim_w - usb_skin : rim_w + 2)
                     offset(delta = hole_tol / 2) dhole(usb_d, usb_flat);
+            // inside counterbore: thins the wall to the jack's panel range and seats the nut
+            translate([in_x1 - 1, aa_cy, usb_z]) rotate([0, 90, 0]) cylinder(d = jack_nut_d + 1, h = jack_in - in_x1 + 1);
+        }
+        if (vent) translate([vent_x, in_y0 + 1, vent_z]) rotate([90, 0, 0]) cylinder(d = vent_hole, h = rim_w + 2);
         if (button21) {
             translate([btn_x[1], btn_face - 1, btn_az]) rotate([-90, 0, 0])
                 cylinder(d = boot_flange_d + 2 * tol, h = boot_flange_t + 1);
@@ -329,6 +374,9 @@ module lid() {
         // peg tips
         for (s = slots) translate([s[0], s[1], -0.01])
             linear_extrude(peg_proud + 0.6) square([peg_x + 0.6, peg_y + 0.6], center = true);
+        // orientation mark on the inner face: the screw pattern is symmetric, the lid is not
+        translate([(brd_l + 1 + in_x1) / 2, aa_cy, -0.01]) linear_extrude(0.5) mirror([1, 0, 0]) rotate(90)
+            text("USB END", size = 3.5, halign = "center", valign = "center");
     }
 }
 
@@ -356,7 +404,11 @@ module mount_adapter() {
             translate([0, 0, -adapter_t]) linear_extrude(adapter_t)
                 rrect(min(xs) - 5, min(ys) - 5, max(xs) + 5, max(ys) + 5, 4);
             translate([pivot[0], pivot[1], -adapter_t]) tongue();
+            // lanyard lug at the FPC end, between the two screws: stays with the case if the mount breaks
+            translate([min(xs) - 5, aa_cy - lug_w / 2, -adapter_t - lug_h]) cube([lug_l, lug_w, lug_h + 0.01]);
         }
+        translate([min(xs) - 5 + lug_l / 2, 0, -adapter_t - lug_h / 2]) rotate([-90, 0, 0])
+            cylinder(d = lug_hole + hole_tol, h = 100);
         for (p = adapter_ins) translate([p[0], p[1], -adapter_t - 1]) {
             cylinder(d = 3.2 + hole_tol, h = adapter_t + 2);
             cylinder(d = m3_head_d + hole_tol, h = m3_head_h + 1);
@@ -387,6 +439,10 @@ module amps_base() {
             translate([ear_gap / 2 + ear_t - nut_h, 0, 0]) rotate([0, 90, 0]) rotate([0, 0, 30])
                 cylinder(d = (nut_af + hole_tol) / cos(30), h = nut_h + 1, $fn = 6);
         }
+        // breakaway: V-grooves (45 degree flanks, print without support) across both faces of each ear root
+        if (break_notch > 0) for (sgn = [-1, 1]) for (f = [-1, 1])
+            translate([sgn * (ear_gap / 2 + ear_t / 2) + f * ear_t / 2, 0, base_t + break_notch + 0.5])
+                rotate([90, 0, 0]) rotate(45) cube([2 * break_notch / sqrt(2), 2 * break_notch / sqrt(2), 40], center = true);
         rotate([0, 0, amps_rot]) for (p = pts) translate(p) {
             if (grommets) {
                 translate([0, 0, -1]) cylinder(d = grommet_hole, h = base_t + 2);
@@ -447,9 +503,44 @@ module pane_template() {
     difference() {
         linear_extrude(1.2) pane_template_2d();
         translate([pane_l / 2, pane_w - 3, 0.8]) linear_extrude(1)
-            text("2 mm PC pane", size = 3, halign = "center", valign = "center");
+            text(str(pane_t, " mm UV PC pane"), size = 3, halign = "center", valign = "center");
     }
 }
+
+// ---------------- visor (optional clip-on sun shade) ----------------
+// 2D profile across the top (antenna-side) long edge: u = board y, v = board z. A C-clip whose upper
+// jaw sits on the lid's outer face and whose lower jaw hooks the 45 degree rim chamfer, plus a blade
+// leaning over the window. Printed profile-down (a plain extrusion: no overhangs).
+module visor2d() {
+    // the hook's top face runs parallel to the chamfer, visor_preload above it (negative = clearance)
+    y0 = in_y1 + rim_w + tol; zb = body_h - rim_h + tol + visor_preload; zt = body_h + lid_t;
+    t = visor_t; h = visor_hook;
+    union() {
+        translate([y0, zb - h - 1.2]) square([t, zt - zb + h + 1.2 + t]);              // back
+        translate([y0 - tol - visor_lip, zt]) square([visor_lip + tol + t, t]);        // upper jaw
+        polygon([[y0 + t, zb - h - 1.2], [y0 + t, zb], [y0, zb], [y0 - h, zb - h], [y0 - h, zb - h - 1.2]]); // hook on the chamfer
+        hull() {                                                                       // blade
+            translate([y0, zt]) square([t, t]);
+            translate([y0 - visor_h * sin(visor_ang), zt + visor_h * cos(visor_ang)]) square([t, t]);
+        }
+    }
+}
+module visor() { linear_extrude(visor_len) visor2d(); }
+module place_visors() {
+    for (x0 = [in_x0 + 6 + lobe_r + 0.5, mid_x + lobe_r + 0.5]) translate([x0, 0, 0]) rotate([90, 0, 90]) visor();
+}
+
+// ---------------- reserved space (check.sh tests these against the parts) ----------------
+// IP67 USB-C panel jack inside the wall (nut + body) and its FPC plug in the board's USB-C socket
+module usb_jack() {
+    translate([jack_in - jack_nut_t, aa_cy, usb_z]) rotate([0, 90, 0]) cylinder(d = jack_nut_d, h = jack_nut_t);
+    translate([jack_in - jack_rear_l, aa_cy, usb_z]) rotate([0, 90, 0]) cylinder(d = jack_rear_d, h = jack_rear_l);
+    translate([brd_l + 0.01, usb_cy - usb_plug_w / 2, z_pcb_back - 1.6 - usb_plug_h / 2]) cube([usb_plug_l, usb_plug_w, usb_plug_h]);
+}
+// G9 hold-up pack (supercap + diode + sense divider) and the desiccant sachet
+// (0.05 off the ribs and floor so touching faces do not count as overlaps)
+module holdup_bay() { translate([end_x0, in_y0 + 0.6, floor_t + 0.05]) cube([in_x1 - 0.6 - end_x0, cap_y1 - in_y0 - 0.65, cap_h]); }
+module desiccant() { translate([end_x0, desic_y0 + rib_t + 0.05, floor_t + 0.05]) cube([in_x1 - 0.6 - end_x0, in_y1 - 0.65 - desic_y0 - rib_t, body_h - floor_t - 1]); }
 
 // ---------------- assembly preview ----------------
 // board and battery envelope: used for the preview and by check.sh for interference tests
@@ -479,6 +570,7 @@ module assembly() {
             color("LightCyan", 0.5) translate([aa_cx - pane_l / 2, aa_cy - pane_w / 2, body_h + explode + recess_d])
                 linear_extrude(pane_t) translate([0, 0]) rrect(0, 0, pane_l, pane_w, pane_r);
             color("Teal") translate([0, 0, -explode]) mount_adapter();
+            color("Khaki") translate([0, explode, explode]) place_visors();
             if (button21) {
                 color("Gold") translate([0, explode, 0]) place_plunger();
                 color("Black") translate([0, -explode, 0]) place_boot();
@@ -493,6 +585,7 @@ else if (part == "mount_adapter") rotate([180, 0, 0]) mount_adapter();
 else if (part == "amps_base") amps_base();
 else if (part == "button_boot") button_boot();
 else if (part == "button_plunger") button_plunger();
+else if (part == "visor") visor();
 else if (part == "pane_template") pane_template();
 else if (part == "pane_template_2d") pane_template_2d();
 else if (part == "assembly") {
