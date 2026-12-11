@@ -87,15 +87,15 @@ Answered by the protocol investigation, [`docs/dirtbike-reader-protocol.md`](dir
 
 A small standalone ESP32 on the handlebar that shows blood sugar while riding.
 
-**Scope.** Ride-only and display-only: current glucose, trend arrow, data age, and a short on-screen graph of the current ride. Long-term history, uploading to Ridgeline, LTE and anything off the bike are out of scope; they are separate, later tools. There is no vibration, no LED and no buzzer (a buzzer is inaudible over the engine in any case): pump and CGM alarms remain the alerts. The screen itself is the only extra signal: a low reading turns it fully black.
+**Scope.** Ride-only and display-only: current glucose, trend arrow, data age, and a short on-screen graph of the current ride. Long-term history, LTE and anything off the bike are out of scope; they are separate, later tools. After the ride, from setup mode only, the reader can upload its ride log to Ridgeline over home Wi-Fi ([firmware README](../firmware/dirtbike-reader/README.md#ride-log-upload), moonshot G18). There is no vibration, no LED and no buzzer (a buzzer is inaudible over the engine in any case): pump and CGM alarms remain the alerts. The screen itself is the only extra signal: a low reading turns it fully black.
 
 **Behaviour.**
 
 - Talks to the pump directly over BLE (phase 4 firmware). No phone, no network.
-- The pump only provides the current reading, so the firmware keeps a RAM ring buffer from the moment of connection and draws the ride graph from it. It is lost at power-off by design.
+- The pump only provides the current reading, so the firmware keeps a RAM ring buffer from the moment of connection and draws the ride graph from it. The screen starts a fresh graph at each power-on; the finished ride is kept only for the post-ride upload (G18).
 - Reading older than a set age (for example 10 minutes) is greyed and labelled stale; connection loss is shown plainly, never as the last value.
 - No touch input, so it works in gloves.
-- Pairing setup over Wi-Fi: see the next section. Wi-Fi is used only for that, never while riding.
+- Pairing setup over Wi-Fi: see the next section. Wi-Fi is used only for that and the post-ride upload, never while riding.
 - Firmware power management: light sleep between BLE connection events, lower CPU clock, Wi-Fi off. It is a requirement, not an optimisation (see power).
 
 ### Board

@@ -171,6 +171,28 @@ effect at `at` (pump-local `YYYY-MM-DD` or `YYYY-MM-DDTHH:MM`; the latest upload
 it, or the latest overall) plus every stored upload date. Nothing else reads these settings
 yet. Snapshots cannot be edited or deleted from the page.
 
+### 8. Dirt bike reader ride logs: `POST /reader/rides`
+
+**What.** The [dirt bike reader](firmware/dirtbike-reader/README.md#ride-log-upload) uploads
+each finished ride from its setup mode over home Wi-Fi: the glucose points it showed (LO and HI
+flagged), the ride summary (link time, drops, longest gap, RSSI, low screens, resets, power
+losses), battery and air-temperature samples every 10 minutes, and its firmware version. The
+report page shows the newest 20 on its **Rides** tab with a glucose graph per ride. Display
+only: the log is for reviewing the device and the link, never dosing advice.
+
+**How.** `POST /reader/rides` takes the body `ridelog_json` writes
+(`firmware/dirtbike-reader/host_test/ride_upload.fixture.json` is the contract both sides test),
+checked field by field (`src/rides.js`, 32 KB cap) and stored in the `reader_ride` table, which
+the schema self-heal never wipes. Pump times (seconds since 2008-01-01 on the pump clock) are
+stored as ISO strings with a Z, like every other pump-clock time. Each ride carries a random id:
+a new ride answers 201 `{ id, stored: true }`, a repeat 200 `{ id, stored: false }`, and the
+reader erases a ride only after one of those names its id. `GET /api/rides` (page Basic
+credential) returns the stored rides.
+
+**Auth.** `Authorization: Bearer <OMNI_READER_TOKEN>`, compared in constant time. Use a secret
+of its own, not `OMNI_TOKEN`: the reader keeps it in flash, and it can only upload rides.
+**With no `OMNI_READER_TOKEN` the route answers 503** rather than accepting uploads.
+
 ### Plans
 
 [`docs/live-pump-data-plan.md`](docs/live-pump-data-plan.md) plans live pump and CGM data: a ControlX2 uploader, Nightscout-compatible Ridgeline endpoints, ESP32 displays, a standalone pump bridge and a dirt bike reader. The dirt bike reader firmware is in [`firmware/dirtbike-reader/`](firmware/dirtbike-reader/README.md), with its protocol investigation in [`docs/dirtbike-reader-protocol.md`](docs/dirtbike-reader-protocol.md); the rest is not built yet.
@@ -201,6 +223,10 @@ without the credential, 413 over the cap).
 `node --no-warnings test-refresh.mjs` covers `POST /api/refresh` with a stubbed Glooko:
 401 and no pull without the credential, new readings counted, 409 while a pull runs, 502 on
 a failed pull.
+`node --no-warnings test-rides.mjs` posts the firmware's golden ride body: the parsed shape,
+field checks, 401 for a missing or wrong token (and for the MCP Bearer or the page's Basic), a
+repeat stored once with the id in both answers, 400 / 413 bodies, `GET /api/rides` behind Basic,
+and 503 without `OMNI_READER_TOKEN`.
 `node test-mydata.mjs` covers the payload shape, anonymous / wrong-credential /
 Bearer-instead-of-Basic requests, and re-execs itself without `OMNI_MYDATA_BASIC` to prove
 the fail-closed branch. It uses the existing `__OMNI_FETCH_STUB__` seam, so it never
@@ -396,6 +422,9 @@ GLOOKO_GLUCOSE_UNIT=mmol
 #  set it anyway so it is ready if you try the other paths.
 #  To generate a strong one, run:  openssl rand -hex 16
 OMNI_TOKEN=change-me-to-a-secret
+#  Only for the dirt bike reader's ride upload (POST /reader/rides): a separate
+#  secret the reader stores. Leave unset to refuse uploads.
+# OMNI_READER_TOKEN=
 
 # --- OPTIONAL: your preferred glucose unit and target range ----------------
 #  Set these once to your preference and every tool uses them by default, so you

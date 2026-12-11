@@ -15,6 +15,7 @@
 #include "jpake.h"
 #include "policy.h"
 #include "proto.h"
+#include "ridelog.h"
 #include "pumpx2_data.h"
 #include "render.h"
 #include "session.h"
@@ -964,6 +965,110 @@ static void test_stats(void)
                        "0 resets, 0 power losses"));
 }
 
+/* ---- post-ride upload body (G18): the golden file is the one test-rides.mjs posts ---------- */
+static void test_ridelog(void)
+{
+    ride_rec_t r;
+    memset(&r, 0, sizeof r);
+    r.version = RIDELOG_VERSION;
+    for (int i = 0; i < 8; i++)
+        r.id[i] = (uint8_t)(0x10 * i + 0x0f);
+    stats_start(&r.stats);
+    r.stats.ride_ms = 7200000;
+    r.stats.link_up_ms = 6900000;
+    r.stats.longest_gap_ms = 120000;
+    r.stats.connects = 2;
+    r.stats.drops = 1;
+    r.stats.low_alerts = 1;
+    stats_rssi(&r.stats, -55);
+    stats_rssi(&r.stats, -88);
+    stats_rssi(&r.stats, -70);
+    stats_power(&r.stats, 3870, -2);
+    const uint32_t t0 = 581162400; /* 2026-06-01 10:00 on the pump clock */
+    static const uint16_t mg[] = {112, 98, 72, RIDE_LO_MGDL};
+    for (int i = 0; i < 4; i++) {
+        ride_add(&r.ride, t0 + 300u * i, mg[i]);
+        stats_reading(&r.stats);
+    }
+    CHECK(power_log_maybe(&r.power, 0, t0, 3990, 18));
+    CHECK(!power_log_maybe(&r.power, POWER_LOG_EVERY_MS - 1, t0 + 600, 3900, 10)); /* not due yet */
+    CHECK(power_log_maybe(&r.power, POWER_LOG_EVERY_MS, 0, 3870, -2)); /* pump clock unknown: t 0 */
+
+    static char out[RIDELOG_JSON_MAX];
+    int n = ridelog_json(&r, "a1b2c3d4e5f6", "v1.2-3-gabc\"<x>", out, sizeof out);
+    char gold[2048] = {0};
+    FILE *f = fopen("ride_upload.fixture.json", "r");
+    CHECK(f != NULL);
+    if (f) {
+        size_t k = fread(gold, 1, sizeof gold - 1, f);
+        fclose(f);
+        while (k && (gold[k - 1] == '\n' || gold[k - 1] == '\r'))
+            gold[--k] = 0;
+    }
+    CHECK(n == (int)strlen(out) && !strcmp(out, gold));
+    if (strcmp(out, gold))
+        fprintf(stderr, "ridelog_json:\n%s\n", out);
+
+    /* Too small: refused whole, nothing past the buffer, an empty string left. */
+    char *small = malloc((size_t)n);
+    CHECK(ridelog_json(&r, "a1b2c3d4e5f6", "v1.2-3-gabc\"<x>", small, (size_t)n - 3) == -1 && small[0] == 0);
+    CHECK(ridelog_json(&r, "a1b2c3d4e5f6", "v1.2-3-gabc\"<x>", small, (size_t)n) == -1);
+    free(small);
+
+    /* The widest record: full rings, 10-digit times, every optional field. Fits the bound. */
+    memset(&r, 0xff, sizeof r);
+    r.ride.head = RIDE_MAX - 1;
+    r.ride.count = RIDE_MAX;
+    r.power.head = 5;
+    r.power.count = POWER_LOG_MAX;
+    for (int i = 0; i < POWER_LOG_MAX; i++)
+        r.power.pt[i].air_c = -100;
+    r.stats.rssi_min = r.stats.rssi_last = -127;
+    r.stats.rssi_sum = -127 * 65535;
+    r.stats.air_min_c = -100;
+    n = ridelog_json(&r, "ffffffffffff", "0123456789abcdef0123456789abcdef0123", out, sizeof out);
+    CHECK(n > 0 && n < RIDELOG_JSON_MAX);
+    CHECK(strstr(out, "[4294967295,65535,-100]]}") != NULL);
+    /* A damaged ring (RTC garbage) is sent empty, never read out of bounds. */
+    r.ride.count = RIDE_MAX + 1;
+    r.power.head = -1;
+    n = ridelog_json(&r, "ffffffffffff", "", out, sizeof out);
+    CHECK(n > 0 && strstr(out, "\"glucose\":[],\"power\":[]}") != NULL);
+    /* The ring keeps the newest POWER_LOG_MAX samples, oldest first in the body. */
+    power_log_t p = {0};
+    for (uint32_t i = 0; i < POWER_LOG_MAX + 2; i++)
+        CHECK(power_log_maybe(&p, i * POWER_LOG_EVERY_MS, 1000 + i, 3800, 5));
+    memset(&r, 0, sizeof r);
+    r.power = p;
+    stats_start(&r.stats);
+    n = ridelog_json(&r, "000000000000", "", out, sizeof out);
+    CHECK(strstr(out, "\"power\":[[1002,3800,5],") != NULL && strstr(out, ",[1049,3800,5]]}") != NULL);
+
+    /* Setup page form values and the upload settings check. */
+    char v[64];
+    strcpy(v, "My+Home%20Wi%2dFi%21");
+    CHECK(form_decode(v) && !strcmp(v, "My Home Wi-Fi!"));
+    strcpy(v, "https%3A%2F%2Fr.example%2Freader%2Frides");
+    CHECK(form_decode(v) && !strcmp(v, "https://r.example/reader/rides"));
+    strcpy(v, "tok%0D%0AX-Evil:+1"); /* a header split */
+    CHECK(!form_decode(v));
+    strcpy(v, "bad%2");
+    CHECK(!form_decode(v));
+    strcpy(v, "bad%zz");
+    CHECK(!form_decode(v));
+    CHECK(upload_cfg_check("Home", "", "https://r.example/reader/rides", "t0k") == NULL);
+    CHECK(upload_cfg_check("Home", "12345678", "http://192.168.1.5:3033/reader/rides", "t0k") == NULL);
+    CHECK(upload_cfg_check("", "12345678", "https://r.example/x", "t") != NULL);
+    CHECK(upload_cfg_check("012345678901234567890123456789012", "", "https://r.example/x", "t") != NULL);
+    CHECK(upload_cfg_check("Home", "short", "https://r.example/x", "t") != NULL);
+    CHECK(upload_cfg_check("Home", "", "ftp://r.example/x", "t") != NULL);
+    CHECK(upload_cfg_check("Home", "", "https://", "t") != NULL);
+    CHECK(upload_cfg_check("Home", "", "https:///x", "t") != NULL);
+    CHECK(upload_cfg_check("Home", "", "https://r.example/a b", "t") != NULL);
+    CHECK(upload_cfg_check("Home", "", "https://r.example/x", "") != NULL);
+    CHECK(upload_cfg_check("Home", "", "https://r.example/x", "a b") != NULL);
+}
+
 /* ---- screens: write PBMs so a person can look at every state ------------------------------ */
 static void pbm(const char *dir, const char *name, const fb_t *fb)
 {
@@ -1224,6 +1329,7 @@ int main(int argc, char **argv)
     test_view();
     test_alerts();
     test_stats();
+    test_ridelog();
     test_session();
     test_handshakes(getenv("HANDSHAKES") ? atoi(getenv("HANDSHAKES")) : 2000);
     test_screens(argc > 1 ? argv[1] : NULL);

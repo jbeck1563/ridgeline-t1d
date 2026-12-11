@@ -6,6 +6,7 @@
 #include "board.h"
 #include "esp_attr.h"
 #include "esp_log.h"
+#include "esp_random.h"
 #include "esp_rom_crc.h"
 #include "nvs.h"
 #include "nvs_flash.h"
@@ -208,6 +209,7 @@ static RTC_NOINIT_ATTR struct {
     uint32_t magic;
     ride_t ride;
     ride_stats_t stats;
+    power_log_t power;
     uint8_t saved; /* the summary is in NVS already */
     uint32_t crc;
 } rr;
@@ -235,14 +237,81 @@ void rtc_ride_begin(bool new_ride)
 
 ride_t *rtc_ride(void) { return &rr.ride; }
 ride_stats_t *rtc_stats(void) { return &rr.stats; }
+power_log_t *rtc_power(void) { return &rr.power; }
 void rtc_ride_commit(void) { rr.crc = rr_crc(); }
+
+/* ---- ride upload queue (G18): slots "q0".."q7", each a sequence-stamped record ---- */
+typedef struct {
+    uint32_t seq; /* order of freezing: the smallest is the oldest */
+    ride_rec_t rec;
+    uint32_t crc;
+} queued_t;
+
+static uint32_t queued_crc(const queued_t *q) { return esp_rom_crc32_le(0, (const uint8_t *)q, offsetof(queued_t, crc)); }
+
+static bool queue_get(nvs_handle_t h, int slot, queued_t *q)
+{
+    char key[4] = {'q', (char)('0' + slot), 0};
+    size_t len = sizeof *q;
+    return nvs_get_blob(h, key, q, &len) == ESP_OK && len == sizeof *q && q->crc == queued_crc(q) &&
+           q->rec.version == RIDELOG_VERSION;
+}
+
+/* The oldest valid slot (or -1) and a free or damaged one (or -1); returns the count. */
+static int queue_scan(nvs_handle_t h, int *oldest, int *free_slot, uint32_t *max_seq)
+{
+    static queued_t q; /* 1.6 KB: off the caller's stack */
+    int n = 0;
+    uint32_t lo = UINT32_MAX;
+    *oldest = *free_slot = -1;
+    *max_seq = 0;
+    for (int i = 0; i < RIDE_QUEUE; i++) {
+        if (!queue_get(h, i, &q)) {
+            if (*free_slot < 0)
+                *free_slot = i;
+            continue;
+        }
+        n++;
+        if (q.seq < lo)
+            lo = q.seq, *oldest = i;
+        if (q.seq > *max_seq)
+            *max_seq = q.seq;
+    }
+    return n;
+}
+
+static void queue_ride(nvs_handle_t h)
+{
+    static queued_t q;
+    int oldest, slot;
+    uint32_t max_seq;
+    queue_scan(h, &oldest, &slot, &max_seq);
+    if (slot < 0) {
+        slot = oldest; /* full: the oldest ride gives way */
+        ESP_LOGW(TAG, "upload queue full: ride in slot %d dropped", slot);
+    }
+    memset(&q, 0, sizeof q);
+    q.seq = max_seq + 1;
+    q.rec.version = RIDELOG_VERSION;
+    esp_fill_random(q.rec.id, sizeof q.rec.id);
+    q.rec.stats = rr.stats;
+    q.rec.ride = rr.ride;
+    q.rec.power = rr.power;
+    q.crc = queued_crc(&q);
+    char key[4] = {'q', (char)('0' + slot), 0};
+    bool ok = nvs_set_blob(h, key, &q, sizeof q) == ESP_OK;
+    ESP_LOGI(TAG, "ride queued for upload in slot %d: %d", slot, ok);
+}
 
 void store_save_ride(void)
 {
     nvs_handle_t h;
     if (nvs_open(NS, NVS_READWRITE, &h) != ESP_OK)
         return;
-    bool ok = nvs_set_blob(h, "ride", &rr.stats, sizeof rr.stats) == ESP_OK && nvs_commit(h) == ESP_OK;
+    bool ok = nvs_set_blob(h, "ride", &rr.stats, sizeof rr.stats) == ESP_OK;
+    if (ok && rr.stats.ride_ms >= RIDELOG_MIN_RIDE_MS)
+        queue_ride(h);
+    ok = ok && nvs_commit(h) == ESP_OK;
     nvs_close(h);
     if (ok) {
         rr.saved = 1;
@@ -251,6 +320,88 @@ void store_save_ride(void)
     char line[240];
     stats_format(&rr.stats, line, sizeof line);
     ESP_LOGI(TAG, "ride saved (%d): %s", ok, line);
+}
+
+int store_queue_count(void)
+{
+    nvs_handle_t h;
+    int n = 0, oldest, slot;
+    uint32_t max_seq;
+    if (nvs_open(NS, NVS_READONLY, &h) == ESP_OK) {
+        n = queue_scan(h, &oldest, &slot, &max_seq);
+        nvs_close(h);
+    }
+    return n;
+}
+
+bool store_queue_oldest(ride_rec_t *out, int *slot)
+{
+    static queued_t q;
+    nvs_handle_t h;
+    int free_slot;
+    uint32_t max_seq;
+    bool ok = false;
+    if (nvs_open(NS, NVS_READONLY, &h) == ESP_OK) {
+        ok = queue_scan(h, slot, &free_slot, &max_seq) > 0 && queue_get(h, *slot, &q);
+        nvs_close(h);
+    }
+    if (ok)
+        *out = q.rec;
+    return ok;
+}
+
+void store_queue_drop(int slot)
+{
+    nvs_handle_t h;
+    char key[4] = {'q', (char)('0' + slot), 0};
+    if (slot < 0 || slot >= RIDE_QUEUE || nvs_open(NS, NVS_READWRITE, &h) != ESP_OK)
+        return;
+    nvs_erase_key(h, key);
+    nvs_commit(h);
+    nvs_close(h);
+}
+
+static void get_str(nvs_handle_t h, const char *key, char *out, size_t cap)
+{
+    size_t len = cap;
+    if (nvs_get_str(h, key, out, &len) != ESP_OK)
+        out[0] = 0;
+}
+
+bool store_upload_cfg(upload_cfg_t *c)
+{
+    nvs_handle_t h;
+    memset(c, 0, sizeof *c);
+    if (nvs_open(NS, NVS_READONLY, &h) == ESP_OK) {
+        get_str(h, "ussid", c->ssid, sizeof c->ssid);
+        get_str(h, "upass", c->pass, sizeof c->pass);
+        get_str(h, "uurl", c->url, sizeof c->url);
+        get_str(h, "utoken", c->token, sizeof c->token);
+        nvs_close(h);
+    }
+    if (!c->ssid[0] || !c->url[0])
+        memset(c, 0, sizeof *c);
+    return c->ssid[0] != 0;
+}
+
+void store_set_upload_cfg(const upload_cfg_t *c)
+{
+    nvs_handle_t h;
+    if (nvs_open(NS, NVS_READWRITE, &h) != ESP_OK)
+        return;
+    if (c->ssid[0]) {
+        nvs_set_str(h, "ussid", c->ssid);
+        nvs_set_str(h, "upass", c->pass);
+        nvs_set_str(h, "uurl", c->url);
+        nvs_set_str(h, "utoken", c->token);
+    } else { /* off: no Wi-Fi password or token left behind */
+        nvs_erase_key(h, "ussid");
+        nvs_erase_key(h, "upass");
+        nvs_erase_key(h, "uurl");
+        nvs_erase_key(h, "utoken");
+    }
+    nvs_commit(h);
+    nvs_close(h);
 }
 
 bool store_last_ride(ride_stats_t *out)

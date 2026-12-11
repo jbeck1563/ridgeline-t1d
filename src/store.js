@@ -163,6 +163,15 @@ export function initDb(dbPath = process.env.OMNI_DB_PATH || '/data/omni-endo.db'
       json         TEXT NOT NULL,     -- the parsed snapshot
       imported_at  INTEGER NOT NULL   -- epoch seconds
     );
+    -- Dirt bike reader ride logs (src/rides.js, moonshot G18). Additive, uploaded
+    -- by the device and not re-pullable: never in the self-heal wipe below.
+    CREATE TABLE IF NOT EXISTS reader_ride (
+      device      TEXT NOT NULL,      -- the reader's Wi-Fi MAC, 12 hex digits
+      id          TEXT NOT NULL,      -- random per ride: a repeated upload is a no-op
+      received_at INTEGER NOT NULL,   -- epoch ms
+      json        TEXT NOT NULL,      -- the parsed ride (parseRide)
+      PRIMARY KEY (device, id)
+    );
   `);
 
   // Self-heal: if this archive was written by an older schema, its tables for
@@ -783,6 +792,24 @@ export function getPumpSettingsBefore(atLocal) {
     .prepare('SELECT json FROM pump_settings_upload WHERE upload_local < ? ORDER BY upload_local DESC LIMIT 1')
     .get(atLocal);
   return row ? JSON.parse(row.json) : null;
+}
+
+// --- Dirt bike reader rides ------------------------------------------------
+
+/** Store a parsed ride. Returns false (and changes nothing) when that ride is already stored. */
+export function saveReaderRide(ride) {
+  const r = d()
+    .prepare('INSERT OR IGNORE INTO reader_ride (device, id, received_at, json) VALUES (?, ?, ?, ?)')
+    .run(ride.device, ride.id, Date.parse(ride.receivedAt), JSON.stringify(ride));
+  return r.changes === 1;
+}
+
+/** The newest `limit` rides, newest upload first. */
+export function listReaderRides(limit = 20) {
+  return d()
+    .prepare('SELECT json FROM reader_ride ORDER BY received_at DESC, rowid DESC LIMIT ?')
+    .all(limit)
+    .map((r) => JSON.parse(r.json));
 }
 
 // Test helper: wipe everything.
