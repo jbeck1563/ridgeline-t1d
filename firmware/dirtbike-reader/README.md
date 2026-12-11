@@ -10,8 +10,8 @@ The specification is the protocol investigation in [`docs/dirtbike-reader-protoc
 
 | Path | What |
 | --- | --- |
-| `components/core/` | Portable C, built for the ESP32 and for the host tests: framing and CRC (`proto.c`), the EC-JPAKE client on mbedTLS (`jpake.c`), one pump connection after encryption: login, status schedule, timeouts, ErrorResponse handling (`session.c`), staleness rules, glucose alerts and the ride buffer (`view.c`), screen drawing (`render.c`), backoff, rate limits, the two-hold off, the 3-hour auto-off, the debounced low battery and the hold-up sense (`policy.c`), the ride summary (`stats.c`). |
-| `src/` | ESP-IDF application: boot order (`main.c`), NimBLE central and link supervisor (`ble.c`), SSD1680 e-paper driver (`epd.c`) and refresh policy (`display.c`), battery and sleep (`power.c`), NVS and RTC storage (`store.c`), Wi-Fi setup page (`setup.c`), pins and tunables (`board.h`), the simulator's fake-pump riding mode (`sim_pump.c`). |
+| `components/core/` | Portable C, built for the ESP32 and for the host tests: framing and CRC (`proto.c`), the EC-JPAKE client on mbedTLS (`jpake.c`), one pump connection after encryption: login, status schedule, timeouts, ErrorResponse handling (`session.c`), staleness rules, glucose alerts and the ride buffer (`view.c`), screen drawing (`render.c`), backoff, rate limits, the two-hold off, the 3-hour auto-off, the debounced low battery and the hold-up sense (`policy.c`), the ride summary (`stats.c`), the post-ride upload body and the upload settings check (`ridelog.c`). |
+| `src/` | ESP-IDF application: boot order (`main.c`), NimBLE central and link supervisor (`ble.c`), SSD1680 e-paper driver (`epd.c`) and refresh policy (`display.c`), battery and sleep (`power.c`), NVS and RTC storage (`store.c`), Wi-Fi setup page (`setup.c`), the ride log upload (`upload.c`), pins and tunables (`board.h`), the simulator's fake-pump riding mode (`sim_pump.c`). |
 | `host_test/` | Host test suite (report milestone M0) and tools. |
 | `velxio/` | The Velxio simulator project (README "Simulator"). |
 | [`../../hardware/holdup/`](../../hardware/holdup/README.md) | The optional hold-up supercap that makes a lost battery show `NO DATA` (G9). |
@@ -81,6 +81,7 @@ They compile the ESP-IDF copy of mbedTLS for the host (from `~/.platformio/packa
 - The staleness table of report 7.2 with a fake clock, the trend fallback, the ride buffer (with `LO`/`HI` on the floor and ceiling, and points from a later clock dropped after a reset).
 - The glucose alerts: the low threshold on the displayed value in both units, `LO`, `HI`, the pump's alert icons only for the current reading, `FALLING FAST`, the bar order, and a sweep that `PUMP OK` never shows beside an alert.
 - The debounced, cold-aware low-battery stop, the two-hold off, the hold-up sense, the secret retry count, the ride summary and its text.
+- The ride log upload body against `host_test/ride_upload.fixture.json` (the same file Ridgeline's `test-rides.mjs` posts), refusal of a buffer too small, the widest possible record within `RIDELOG_JSON_MAX`, damaged rings sent empty, the 10-minute power samples, the setup form decoding (a CR/LF in the token is refused) and the upload settings check.
 - Every screen state, written as PBM images to `<build>/screens/` for a person to look at, with pixel checks of the low screen and the live strip.
 
 ### Interop run against PumpX2's simulated pump (report 2.8)
@@ -117,6 +118,24 @@ The setup page also has:
 - **Battery**: the voltage, a rough charge estimate, and the calibration (see the bench checklist).
 - **Hold-up supercap**: tick only when [the hold-up](../../hardware/holdup/README.md) is fitted. It shows whether the battery side is present right now.
 - **Status**: the pump, the last ride's summary (time with a link, drops, longest gap, RSSI, low screens, lowest battery and temperature, resets, power losses), and the last resets.
+- **Ride log upload**: see the next section.
+
+## Ride log upload
+
+After a ride, the reader can send what it recorded to Ridgeline (moonshot G18): the ride graph's glucose points, the ride summary (link time, drops, longest gap, RSSI, low screens, resets, power losses), a battery and air-temperature sample every 10 minutes, and the firmware version. The Rides tab of the Ridgeline page shows them. It is for reviewing the device and the link, display only.
+
+It happens only in setup mode, over your home Wi-Fi. Bluetooth never starts in that boot, so the pump link and the riding screen are never involved. While riding the reader only adds to RTC memory; when it stops (off, low battery, 3 hours without the pump, or at the next boot after a power loss) the ride is frozen into one record in flash, with a random id. Up to 8 rides wait; a ninth drops the oldest. Rides shorter than a minute are not kept.
+
+Set it up once:
+
+1. On the Ridgeline server, set `OMNI_READER_TOKEN` to a long random secret (for example `openssl rand -hex 24`) and restart it. Use a new secret, not `OMNI_TOKEN`: the reader keeps it in its flash and it only allows uploads. The server must be reachable from your home Wi-Fi at `/reader/rides`; if a reverse proxy sits in front, forward that path too.
+2. Hold the button while powering on the reader, join `DIRTBIKE-xxxx` and open the setup page.
+3. Under **Ride log upload**, enter the home Wi-Fi name and password, the Ridgeline address with the path (`https://your-host/reader/rides`, or `http://192.168.x.y:3033/reader/rides` on the home network) and the token, then Save. An empty password or token keeps the saved one; an empty Wi-Fi name turns upload off and erases the saved password and token.
+4. Press **Upload now**. The reader leaves its setup Wi-Fi, shows `UPLOADING`, joins the home Wi-Fi, sends the rides, shows `UPLOAD OK` or `UPLOAD FAILED` with the count, then opens its setup Wi-Fi again. Rejoin it and reload the page: **Last upload** says what happened (Wi-Fi not joined, server not reached, token refused, or the HTTP status).
+
+After that, entering setup mode with rides waiting uploads them first, before the setup Wi-Fi opens. A ride leaves the reader only when Ridgeline answers 200 or 201 with that ride's id; anything else (no network, a hotel login page, a server error) keeps it for the next try, and sending the same ride twice stores it once. `https://` addresses are checked against ESP-IDF's certificate bundle; redirects are not followed.
+
+To view rides: open the Ridgeline page and the **Rides** tab (newest upload first, times on the pump clock).
 
 ## Reading the screen
 
@@ -221,7 +240,7 @@ After each ride, open the setup page and read the last ride summary (link time, 
 
 - Unverified until the bench: panel orientation, button polarity, battery scale, the partial-refresh LUT on this panel, the pump's alert icon codes, everything in report section 11.
 - The cold-refresh policy reads the ESP32-S3's own temperature sensor (the panel's sensor needs a SPI read the board does not wire). It runs warmer than the air; `DIE_TO_AIR_OFFSET_C` (5 °C until calibrated) is subtracted.
-- The ride graph and the ride summary are kept in RTC memory with a checksum, so a watchdog, panic or brown-out reset carries them on. A power loss or a wake from `OFF` starts a new ride. The summary is written to flash once, when the reader stops.
+- The ride graph and the ride summary are kept in RTC memory with a checksum, so a watchdog, panic or brown-out reset carries them on. A power loss or a wake from `OFF` starts a new ride. The summary and the upload record are written to flash once, when the reader stops.
 - Without the hold-up, a sudden battery loss freezes the last screen. The strip and `NOW` are the only clue.
 - CGM session states (`CGMStatus.sessionState` 0-3) are mapped from G6-era captures. A value that is valid and at most 15 minutes old is shown whatever the session state says; the state only names the reason when no value is shown (0 or 3 `SENSOR OFF`, 1 `WARMUP`, anything else `NO CGM`). On a G7, warm-up and the grace period may map differently, and the screen could show `NO CGM` where `WARMUP` is meant. That fails toward `---`, which is safe: check it at M3.
 - `ble_gatts_stop` is stubbed in `ble.c` to work around an ESP-IDF 5.5.0 link error in central-only NimBLE builds.

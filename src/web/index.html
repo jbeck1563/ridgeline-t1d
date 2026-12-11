@@ -215,7 +215,7 @@
   <p id="device">Loading…</p>
 </header>
 <div class="topbar"><div class="shell">
-  <nav class="tabs" aria-label="Views"><a href="#overview">Overview</a><a href="#patterns">Patterns</a><a href="#days">Days</a><a href="#trends">Trends</a><a href="#settings">Settings</a><a href="#ai">AI review</a></nav>
+  <nav class="tabs" aria-label="Views"><a href="#overview">Overview</a><a href="#patterns">Patterns</a><a href="#days">Days</a><a href="#trends">Trends</a><a href="#settings">Settings</a><a href="#rides">Rides</a><a href="#ai">AI review</a></nav>
   <div class="range">
     <div class="presets" role="group" aria-label="Quick range"><button data-days="7">7 d</button><button data-days="14">14 d</button><button data-days="30">30 d</button><button data-days="90">90 d</button></div>
     <button id="customBtn" aria-expanded="false" aria-controls="custom">Custom</button>
@@ -376,6 +376,15 @@
     </section>
   </div>
 
+  <div class="panel" id="tab-rides" hidden>
+    <section>
+      <h2>Dirt bike reader rides <span class="sub muted">newest upload first · times on the pump clock</span></h2>
+      <p class="small muted">Uploaded by the reader from its setup mode after a ride (firmware/dirtbike-reader README, "Ride log upload"): the glucose it showed, how the pump link held, and the battery and air temperature in the case.</p>
+      <p id="ridesStatus" class="small muted">Loading…</p>
+      <div id="ridesList"></div>
+      <p class="caveat">What the reader saw on the bike, for reviewing the device and the link. Display only: the pump and CGM alarms stay primary, and nothing here is dosing advice.</p>
+    </section>
+  </div>
   <div class="panel" id="tab-ai" hidden>
     <section class="rep">
       <h2>AI review prompt</h2>
@@ -901,6 +910,72 @@ async function importPaste() {
     $('pumpStatus').innerHTML = `<span class="err">Error: ${esc(e.message)}</span>`;
   } finally {
     $('import').disabled = false;
+  }
+}
+
+// --- Rides tab: dirt bike reader ride logs (GET /api/rides) --------------------
+
+let rides = null;
+const mins = (ms) => (ms == null ? null : ms >= 3600e3 ? `${Math.floor(ms / 3600e3)} h ${String(Math.floor(ms / 60e3) % 60).padStart(2, '0')} min` : ms >= 60e3 ? `${Math.floor(ms / 60e3)} min ${String(Math.floor(ms / 1000) % 60).padStart(2, '0')} s` : `${Math.round(ms / 1000)} s`);
+const shownGlucose = (mgdl) => (isMgdl() ? mgdl : +(mgdl / 18.0182).toFixed(1));
+
+function drawRide(el, r) {
+  const g = r.glucose.filter((p) => p.t);
+  if (g.length < 2) { el.innerHTML = '<p class="small muted">Fewer than two readings: no graph.</p>'; return; }
+  const mg = isMgdl(), W = widthOf(el), L = 34, R = 8, top = 14, gh = 96, H = top + gh + 18;
+  const t0 = Date.parse(g[0].t), t1 = Date.parse(g[g.length - 1].t);
+  const x = (iso) => L + ((Date.parse(iso) - t0) / Math.max(1, t1 - t0)) * (W - L - R);
+  const yMin = mg ? 36 : 2, yMax = mg ? 324 : 18, [lo, hi] = mg ? [70, 180] : [3.9, 10];
+  const y = (v) => top + (1 - (Math.min(Math.max(v, yMin), yMax) - yMin) / (yMax - yMin)) * gh;
+  let s = `<rect x="${L}" y="${y(hi)}" width="${W - L - R}" height="${y(lo) - y(hi)}" fill="var(--ok)" opacity="0.12"/>`;
+  for (const v of [lo, hi]) s += `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)" opacity="0.6"/>` + T(L - 5, y(v) + 4, String(v), { anchor: 'end', size: 10 });
+  s += T(L + 3, top - 3, config.unit, { size: 10 });
+  s += T(L, H - 2, stamp(g[0].t).slice(11), { size: 10 }) + T(W - R, H - 2, stamp(g[g.length - 1].t).slice(11), { anchor: 'end', size: 10 });
+  // Broken across gaps over 10 min, as on the Days tab; LO and HI are drawn at the floor and ceiling.
+  let pts = [];
+  const flush = () => { if (pts.length > 1) s += `<polyline points="${pts.join(' ')}" fill="none" stroke="var(--color-ink)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`; pts = []; };
+  g.forEach((p, i) => {
+    if (i && Date.parse(p.t) - Date.parse(g[i - 1].t) > 600e3) flush();
+    pts.push(`${x(p.t).toFixed(1)},${y(shownGlucose(p.mgdl)).toFixed(1)}`);
+  });
+  flush();
+  el.innerHTML = `<svg width="${W}" height="${H}" role="img" aria-label="Glucose during the ride">${s}</svg>`;
+}
+
+function renderRides() {
+  if (!rides) return;
+  $('ridesStatus').textContent = rides.length ? `${rides.length} ride${rides.length === 1 ? '' : 's'}.` : 'No rides uploaded yet.';
+  $('ridesList').innerHTML = rides.map((r, i) => {
+    const st = r.stats, lows = r.glucose.filter((p) => p.lo).length, his = r.glucose.filter((p) => p.hi).length;
+    const vb = r.power.filter((p) => p.mv);
+    const rows = [
+      ['Ride time', mins(st.rideMs)],
+      ['Pump link up', st.linkUpPct == null ? null : `${st.linkUpPct} %`],
+      ['Link drops', `${st.drops} (longest gap ${mins(st.longestGapMs)})`],
+      ['Connects', st.connects],
+      ['Pump signal (RSSI)', st.rssiN ? `min ${st.rssiMin}, avg ${st.rssiAvg} dBm over ${st.rssiN} samples` : null],
+      ['Readings shown', `${st.readings}${lows ? `, ${lows} LO` : ''}${his ? `, ${his} HI` : ''}`],
+      ['Low glucose screens', st.lowAlerts],
+      ['Battery', st.vbatMinMv ? `min ${num(st.vbatMinMv / 1000, 2)} V${vb.length > 1 ? `; ${num(vb[0].mv / 1000, 2)} V at the start, ${num(vb[vb.length - 1].mv / 1000, 2)} V at the end` : ''}` : null],
+      ['Air in the case', st.airMinC != null ? `min ${num(st.airMinC, 0)} °C${r.power.length > 1 ? `; ${num(r.power[0].airC, 0)} °C at the start, ${num(r.power[r.power.length - 1].airC, 0)} °C at the end` : ''}` : null],
+      ['Unplanned resets', st.resets],
+      ['Power losses (hold-up)', st.powerLost],
+      ['Firmware', r.fw || '—'],
+      ['Uploaded', stamp(r.receivedAt) + ' UTC'],
+    ];
+    const when = r.start ? `${stamp(r.start)} – ${stamp(r.end).slice(11)}` : `Uploaded ${stamp(r.receivedAt)} UTC (no pump clock)`;
+    return `<h3>${esc(when)} <span class="sub muted">reader ${esc(r.device.slice(-4))}</span></h3><div id="ride-${i}"></div><dl>${dl(rows)}</dl>`;
+  }).join('');
+  rides.forEach((r, i) => drawRide($('ride-' + i), r));
+}
+
+async function loadRides() {
+  if (!config) return; // the page's start loads the config first; showTab runs again on load
+  try {
+    rides = (await getJson('/api/rides')).rides;
+    renderRides();
+  } catch (e) {
+    $('ridesStatus').innerHTML = `<span class="err">Error: ${esc(e.message)}</span>`;
   }
 }
 
@@ -1437,7 +1512,7 @@ function drawTrends() {
 
 // --- tabs, range and freshness ------------------------------------------------
 
-const TABS = ['overview', 'patterns', 'days', 'trends', 'settings', 'ai'];
+const TABS = ['overview', 'patterns', 'days', 'trends', 'settings', 'rides', 'ai'];
 // The hash is the tab, optionally with a day after a colon (#days:2026-11-16).
 const currentTab = () => { const t = location.hash.slice(1).split(':')[0]; return TABS.includes(t) ? t : 'overview'; };
 
@@ -1447,9 +1522,11 @@ function showTab() {
   for (const t of TABS) $('tab-' + t).hidden = t !== tab;
   document.querySelectorAll('.tabs a').forEach((a) => (a.getAttribute('href') === '#' + tab ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')));
   drawCharts(); // measured-width charts need their panel visible
+  if (tab === 'rides') loadRides();
 }
 
 function drawCharts() {
+  if (currentTab() === 'rides') renderRides(); // independent of the report window
   if (!report?.summary || report.summary.error) return;
   const tab = currentTab();
   if (tab === 'overview') { drawStack(); drawAgp(true); drawStrip(); }
@@ -1554,7 +1631,7 @@ function setPreset(days) {
 // Redraw the measured-width charts when the width changes.
 let resizeTimer, lastWidth = innerWidth;
 addEventListener('resize', () => {
-  if (innerWidth === lastWidth || !report?.summary || report.summary.error) return;
+  if (innerWidth === lastWidth || ((!report?.summary || report.summary.error) && !rides)) return;
   lastWidth = innerWidth;
   clearTimeout(resizeTimer);
   resizeTimer = setTimeout(drawCharts, 120);
@@ -1595,6 +1672,7 @@ $('ground').onclick = () => {
     $('device').textContent = deviceLine(config.device);
     $('refresh').hidden = !config.online;
     renderFresh();
+    if (currentTab() === 'rides') loadRides();
     if (!config.archive.latest) { $('status').textContent = 'The archive holds no CGM data yet. If the server is syncing, try again in a few minutes.'; }
     setPreset(14);
     await load();

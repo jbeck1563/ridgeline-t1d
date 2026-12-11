@@ -77,7 +77,7 @@ if (NOBASIC) {
   const html = await page.text();
   assert.match(html, /<title>Ridgeline T1D<\/title>/);
   assert.ok(!/mmol\/L/.test(html), 'page must not hard-code a glucose unit');
-  for (const t of ['overview', 'patterns', 'days', 'trends', 'settings', 'ai']) {
+  for (const t of ['overview', 'patterns', 'days', 'trends', 'settings', 'rides', 'ai']) {
     assert.ok(html.includes(`href="#${t}"`) && html.includes(`id="tab-${t}"`), `tab ${t}`);
   }
 

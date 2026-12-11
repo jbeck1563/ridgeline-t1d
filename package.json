@@ -9,7 +9,7 @@
   "scripts": {
     "start": "node src/server.js",
     "selftest": "node test/selftest.js",
-    "test": "node test-web.mjs && node test-tdd.mjs && node test-ranges.mjs && node test-controliq.mjs && node test-health.mjs && node test-pump-settings.mjs && node test-refresh.mjs && node test-tandem.mjs && OMNI_DB_PATH=\"$(mktemp -d)/omni-endo.db\" node test-mydata.mjs"
+    "test": "node test-web.mjs && node test-tdd.mjs && node test-ranges.mjs && node test-controliq.mjs && node test-health.mjs && node test-pump-settings.mjs && node test-refresh.mjs && node test-tandem.mjs && node test-rides.mjs && OMNI_DB_PATH=\"$(mktemp -d)/omni-endo.db\" node test-mydata.mjs"
   },
   "license": "MIT",
   "dependencies": {

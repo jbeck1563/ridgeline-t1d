@@ -19,13 +19,17 @@
 #include "freertos/task.h"
 #include "lwip/sockets.h"
 #include "policy.h"
+#include "ridelog.h"
 #include "power.h"
 #include "stats.h"
 #include "store.h"
+#include "upload.h"
 #include "view.h"
 
 static const char *TAG = "setup";
 static volatile enum { RUN, RESTART } outcome = RUN;
+static volatile bool upload_req;
+static char upload_msg[160]; /* the last upload's result, for the page */
 
 static const char *reset_name(int r)
 {
@@ -56,9 +60,27 @@ static void fmt_glucose(char *out, size_t len, int mgdl, bool mmol)
         snprintf(out, len, "%d", mgdl);
 }
 
+/* For values the user typed (Wi-Fi name, address): never raw into the page. */
+static const char *esc(const char *in, char *out, size_t cap)
+{
+    size_t o = 0;
+    for (; *in && o + 7 < cap; in++) {
+        const char *r = *in == '<' ? "&lt;" : *in == '>' ? "&gt;" : *in == '&' ? "&amp;" : *in == '\'' ? "&#39;"
+                      : *in == '"' ? "&quot;" : NULL;
+        if (r) {
+            strcpy(out + o, r);
+            o += strlen(r);
+        } else {
+            out[o++] = *in;
+        }
+    }
+    out[o] = 0;
+    return out;
+}
+
 static esp_err_t page(httpd_req_t *req, const char *notice)
 {
-    static char html[8192];
+    static char html[12288];
     const size_t cap = sizeof html;
     pairing_t p;
     bool paired = store_load_pairing(&p), mmol = store_mmol(), holdup = store_holdup();
@@ -112,6 +134,32 @@ static esp_err_t page(httpd_req_t *req, const char *notice)
         n = add(html, n, cap, "<h3>Last ride</h3><p>%s.<br><small>RSSI: the pump's signal at the reader, -60 strong, "
                               "-90 weak. Gaps: the link was down that long.</small>", line);
     }
+    static upload_cfg_t uc; /* off the httpd task's stack, as the escaped copies */
+    static char e_ssid[200], e_url[800];
+    bool up_on = store_upload_cfg(&uc);
+    int queued = store_queue_count();
+    n = add(html, n, cap,
+        "<h2>Ride log upload</h2><p>%d ride%s waiting (the reader keeps the newest %d). Rides go to Ridgeline only "
+        "from this setup mode, over your home Wi-Fi; a ride leaves the reader only after Ridgeline confirms it."
+        "%s%s%s",
+        queued, queued == 1 ? "" : "s", RIDE_QUEUE, upload_msg[0] ? "<p>Last upload: <b>" : "",
+        esc(upload_msg, e_url, sizeof e_url), upload_msg[0] ? "</b>" : ""); /* names the Wi-Fi and address */
+    if (up_on)
+        n = add(html, n, cap,
+            "<form method=post action=/upload><button>Upload now</button></form><small>The reader leaves this Wi-Fi "
+            "for up to a minute; reconnect to it and reload this page to see the result.</small>");
+    n = add(html, n, cap,
+        "<form method=post action=/upcfg><label>Home Wi-Fi name<br><input name=ssid maxlength=32 value='%s'></label>"
+        "<br><label>Wi-Fi password%s<br><input name=pass type=password maxlength=63></label>"
+        "<br><label>Ridgeline address<br><input name=url type=url maxlength=128 size=30 value='%s' "
+        "placeholder='https://ridgeline.example/reader/rides'></label>"
+        "<br><label>Upload token (OMNI_READER_TOKEN)%s<br><input name=token type=password maxlength=128></label>"
+        "<br><button>Save</button></form><small>Empty Wi-Fi name: upload off, settings erased. Empty password or "
+        "token: the saved one is kept.</small>",
+        esc(uc.ssid, e_ssid, sizeof e_ssid), up_on && uc.pass[0] ? " (saved)" : "", esc(uc.url, e_url, sizeof e_url),
+        up_on ? " (saved)" : "");
+    memset(&uc, 0, sizeof uc);
+
     n = add(html, n, cap, "<h3>Last resets</h3><ol>");
     reset_entry_t r[RESET_RING];
     int count = store_resets(r);
@@ -132,6 +180,38 @@ static bool form_value(httpd_req_t *req, const char *key, char *out, size_t len)
         return false;
     body[n] = 0;
     return httpd_query_key_value(body, key, out, len) == ESP_OK;
+}
+
+/* The whole urlencoded body (up to cap - 1 bytes); false if it is bigger or broken. */
+static bool form_body(httpd_req_t *req, char *body, size_t cap)
+{
+    if (req->content_len >= cap)
+        return false;
+    size_t got = 0;
+    while (got < req->content_len) {
+        int k = httpd_req_recv(req, body + got, req->content_len - got);
+        if (k <= 0)
+            return false;
+        got += (size_t)k;
+    }
+    body[got] = 0;
+    return true;
+}
+
+/* One decoded form value into dst; false if it does not fit (encoded values are up to 3x longer,
+ * so they are decoded in a larger buffer first). A missing or malformed value is "". */
+static bool field(const char *body, const char *key, char *dst, size_t cap)
+{
+    static char v[400];
+    if (httpd_query_key_value(body, key, v, sizeof v) != ESP_OK || !form_decode(v))
+        v[0] = 0;
+    size_t len = strlen(v);
+    bool fit = len < cap;
+    memcpy(dst, v, fit ? len + 1 : 1);
+    if (!fit)
+        dst[0] = 0;
+    memset(v, 0, sizeof v);
+    return fit;
 }
 
 static esp_err_t h_root(httpd_req_t *req) { return page(req, NULL); }
@@ -216,6 +296,46 @@ static esp_err_t h_holdup(httpd_req_t *req)
                         : "Hold-up marked not fitted.");
 }
 
+static esp_err_t h_upcfg(httpd_req_t *req)
+{
+    static char body[1536];
+    static upload_cfg_t c, old;
+    if (!form_body(req, body, sizeof body))
+        return page(req, "Not saved: the form was too long.");
+    memset(&c, 0, sizeof c);
+    bool fit = field(body, "ssid", c.ssid, sizeof c.ssid);
+    fit &= field(body, "pass", c.pass, sizeof c.pass);
+    fit &= field(body, "url", c.url, sizeof c.url);
+    fit &= field(body, "token", c.token, sizeof c.token);
+    memset(body, 0, sizeof body);
+    if (fit && !c.ssid[0]) {
+        store_set_upload_cfg(&c);
+        return page(req, "Upload turned off; the Wi-Fi password and token are erased.");
+    }
+    store_upload_cfg(&old); /* empty password or token: keep the saved one */
+    if (!c.pass[0] && !strcmp(old.ssid, c.ssid))
+        memcpy(c.pass, old.pass, sizeof c.pass);
+    if (!c.token[0])
+        memcpy(c.token, old.token, sizeof c.token);
+    memset(&old, 0, sizeof old);
+    const char *why = fit ? upload_cfg_check(c.ssid, c.pass, c.url, c.token) : "a value is too long.";
+    if (!why)
+        store_set_upload_cfg(&c);
+    memset(&c, 0, sizeof c);
+    if (why) {
+        static char notice[200];
+        snprintf(notice, sizeof notice, "Not saved: %s", why);
+        return page(req, notice);
+    }
+    return page(req, "Upload settings saved.");
+}
+
+static esp_err_t h_upload(httpd_req_t *req)
+{
+    upload_req = true;
+    return page(req, "Uploading now: this Wi-Fi goes away for up to a minute. Reconnect to it, then reload this page.");
+}
+
 static esp_err_t h_forget(httpd_req_t *req)
 {
     store_forget(true);
@@ -257,6 +377,27 @@ static void dns_task(void *arg)
     }
 }
 
+static void ap_start(wifi_config_t *ap)
+{
+    ESP_ERROR_CHECK(esp_wifi_set_mode(WIFI_MODE_AP));
+    ESP_ERROR_CHECK(esp_wifi_set_config(WIFI_IF_AP, ap));
+    ESP_ERROR_CHECK(esp_wifi_start());
+}
+
+/* Wi-Fi initialised, access point down: send the queue, show the result, then the setup screen. */
+static void upload_now(const char *l2, const char *l3)
+{
+    char what[24];
+    snprintf(what, sizeof what, "%d RIDES", store_queue_count());
+    display_message("UPLOADING", what, NULL);
+    esp_wifi_stop();
+    int queued = store_queue_count(), sent = upload_rides(upload_msg, sizeof upload_msg);
+    snprintf(what, sizeof what, "SENT %d OF %d", sent, queued);
+    display_message(sent == queued ? "UPLOAD OK" : "UPLOAD FAILED", what, NULL);
+    vTaskDelay(pdMS_TO_TICKS(3000));
+    display_message("SETUP WIFI", l2, l3);
+}
+
 void setup_run(void)
 {
     char ssid[20], pass[9];
@@ -273,19 +414,25 @@ void setup_run(void)
     ESP_ERROR_CHECK(esp_netif_init());
     ESP_ERROR_CHECK(esp_event_loop_create_default());
     esp_netif_create_default_wifi_ap();
+    esp_netif_create_default_wifi_sta(); /* ride upload (G18) */
     wifi_init_config_t wc = WIFI_INIT_CONFIG_DEFAULT();
     ESP_ERROR_CHECK(esp_wifi_init(&wc));
-    wifi_config_t ap = {.ap = {.channel = 6, .max_connection = 1, .authmode = WIFI_AUTH_WPA2_PSK}};
+    esp_wifi_set_storage(WIFI_STORAGE_RAM); /* the home Wi-Fi password stays in our NVS key only */
+    static wifi_config_t ap = {.ap = {.channel = 6, .max_connection = 1, .authmode = WIFI_AUTH_WPA2_PSK}};
     memcpy(ap.ap.ssid, ssid, strlen(ssid));
     ap.ap.ssid_len = (uint8_t)strlen(ssid);
     memcpy(ap.ap.password, pass, 8);
-    ESP_ERROR_CHECK(esp_wifi_set_mode(WIFI_MODE_AP));
-    ESP_ERROR_CHECK(esp_wifi_set_config(WIFI_IF_AP, &ap));
-    ESP_ERROR_CHECK(esp_wifi_start());
+
+    /* G18: rides waiting and upload set up: send them first, before the access point opens. */
+    upload_cfg_t uc;
+    if (store_upload_cfg(&uc) && store_queue_count() > 0)
+        upload_now(l2, l3);
+    memset(&uc, 0, sizeof uc);
+    ap_start(&ap);
 
     httpd_handle_t srv = NULL;
     httpd_config_t hc = HTTPD_DEFAULT_CONFIG();
-    hc.max_uri_handlers = 10;
+    hc.max_uri_handlers = 12;
     hc.stack_size = 6144; /* the page handler formats the ride summary on its stack */
     if (httpd_start(&srv, &hc) == ESP_OK) {
         httpd_uri_t u[] = {{.uri = "/", .method = HTTP_GET, .handler = h_root},
@@ -294,7 +441,9 @@ void setup_run(void)
                            {.uri = "/low", .method = HTTP_POST, .handler = h_low},
                            {.uri = "/vcal", .method = HTTP_POST, .handler = h_vcal},
                            {.uri = "/holdup", .method = HTTP_POST, .handler = h_holdup},
-                           {.uri = "/forget", .method = HTTP_POST, .handler = h_forget}};
+                           {.uri = "/forget", .method = HTTP_POST, .handler = h_forget},
+                           {.uri = "/upcfg", .method = HTTP_POST, .handler = h_upcfg},
+                           {.uri = "/upload", .method = HTTP_POST, .handler = h_upload}};
         for (size_t i = 0; i < sizeof u / sizeof u[0]; i++)
             httpd_register_uri_handler(srv, &u[i]);
         httpd_register_err_handler(srv, HTTPD_404_NOT_FOUND, h_redirect);
@@ -302,8 +451,16 @@ void setup_run(void)
     xTaskCreate(dns_task, "dns", 3072, NULL, 3, NULL);
 
     int64_t t0 = esp_timer_get_time();
-    while (outcome == RUN && esp_timer_get_time() - t0 < (int64_t)SETUP_TIMEOUT_MS * 1000)
+    while (outcome == RUN && esp_timer_get_time() - t0 < (int64_t)SETUP_TIMEOUT_MS * 1000) {
         vTaskDelay(pdMS_TO_TICKS(200));
+        if (upload_req) {
+            vTaskDelay(pdMS_TO_TICKS(1500)); /* let the "uploading now" page reach the phone */
+            upload_now(l2, l3);
+            upload_req = false;
+            ap_start(&ap);
+            t0 = esp_timer_get_time(); /* the full setup time again from here */
+        }
+    }
 
     vTaskDelay(pdMS_TO_TICKS(1500)); /* let the confirmation page reach the phone */
     if (srv)

@@ -37,7 +37,8 @@ import { glookoConfigured } from './range.js';
 import { forceHealthTopUp } from './health.js';
 import { fetchGlookoRange } from './glooko.js';
 import { ensureFreshOnFirstCall, runTopUp, isSyncing } from './sync.js';
-import { initDb, getEarliestCgmEpoch, getLatestCgmEpoch, getCgmCount, getMeta, savePumpSettings } from './store.js';
+import { initDb, getEarliestCgmEpoch, getLatestCgmEpoch, getCgmCount, getMeta, savePumpSettings, saveReaderRide, listReaderRides } from './store.js';
+import { parseRide, RIDE_BODY_MAX_BYTES } from './rides.js';
 import { parseTandemSettings } from './tandem-settings.js';
 import { whatStandsOut } from './analytics.js';
 
@@ -72,6 +73,14 @@ const MYDATA_BASIC = process.env.OMNI_MYDATA_BASIC || null;
 // MCP client would get, from the archive, with no parsing in the browser.
 const WEB = process.env.OMNI_WEB === '1';
 
+// Ride log uploads from the dirt bike reader (moonshot G18): POST /reader/rides.
+// The device is not a browser, so it sends a Bearer like /mcp does, but with its
+// own secret: the reader stores it in its flash, and that copy must not be able
+// to read the archive or call tools. FAIL CLOSED like /my-data: no token set
+// means 503 for everyone, never an open upload.
+const READER_TOKEN = process.env.OMNI_READER_TOKEN || null;
+const READER_PATH = '/reader/rides';
+
 // Constant-time compare of the full Authorization header against the expected
 // Basic credential. Length is compared first because timingSafeEqual throws on a
 // length mismatch — that leaks only the length, not the secret.
@@ -80,6 +89,12 @@ function basicOk(req) {
   const want = Buffer.from(
     `Basic ${Buffer.from(MYDATA_BASIC, 'utf8').toString('base64')}`
   );
+  return got.length === want.length && timingSafeEqual(got, want);
+}
+
+function bearerOk(req, token) {
+  const got = Buffer.from(req.headers['authorization'] || '');
+  const want = Buffer.from(`Bearer ${token}`);
   return got.length === want.length && timingSafeEqual(got, want);
 }
 
@@ -238,6 +253,30 @@ async function handleMyData(req, res) {
   }
 }
 
+
+// POST /reader/rides — one ride log from the dirt bike reader. 201 { id, stored: true }
+// for a new ride, 200 { id, stored: false } for one already stored (the reader
+// retries until it sees its id come back, so a repeat must succeed), 400 for a
+// body that fails parseRide, 413 over the cap. The reader erases a ride only on a
+// 200/201 that names its id.
+async function handleReaderRide(req, res) {
+  if (req.method !== 'POST') return notFound(res);
+  if (!READER_TOKEN) {
+    console.error(`[ridgeline] ${READER_PATH} refused: OMNI_READER_TOKEN is unset.`);
+    return sendJson(res, 503, { error: `Server misconfigured: ${READER_PATH} has no token set.` });
+  }
+  if (!bearerOk(req, READER_TOKEN)) return unauthorized(res);
+  let ride;
+  try {
+    ride = parseRide(JSON.parse(await readSmallText(req, RIDE_BODY_MAX_BYTES)));
+  } catch (err) {
+    if (err.tooLarge) return sendJson(res, 413, { error: `Ride log is over ${RIDE_BODY_MAX_BYTES / 1024} KB.` });
+    return badRequest(res, err.badRide ? err.message : 'invalid JSON body');
+  }
+  const stored = saveReaderRide(ride);
+  console.error(`[ridgeline] reader ride ${ride.device}/${ride.id} ${stored ? 'stored' : 'already stored'}`);
+  return sendJson(res, stored ? 201 : 200, { id: ride.id, stored });
+}
 
 // --- Web page and its JSON API (OMNI_WEB=1) -------------------------------
 
@@ -422,6 +461,9 @@ async function handleWeb(req, res, url) {
       });
     }
 
+    // Rides tab: the newest dirt bike reader ride logs, as stored.
+    if (url.pathname === '/api/rides') return sendJson(res, 200, { rides: listReaderRides(20) });
+
     if (url.pathname === '/api/pump-settings') {
       if (isImport) return await importPumpSettings(req, res);
       const at = url.searchParams.get('at');
@@ -500,6 +542,7 @@ async function handleWeb(req, res, url) {
 const httpServer = http.createServer(async (req, res) => {
   const url = new URL(req.url, `http://${req.headers.host || HOST}`);
   if (MYDATA && url.pathname === '/my-data') return handleMyData(req, res);
+  if (url.pathname === READER_PATH) return handleReaderRide(req, res);
   if (WEB && (url.pathname === '/' || url.pathname.startsWith('/api/'))) {
     return handleWeb(req, res, url);
   }

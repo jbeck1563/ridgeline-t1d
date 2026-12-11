@@ -859,6 +859,8 @@ void ride_run(const pairing_t *pairing, const char *code)
             int mv = power_vbat_mv(), air = display_temp_c();
             ESP_LOGI(TAG, "battery %d mV, air ~%d C (die %d C), state %s", mv, air, display_die_c(), ST_NAME[S.st]);
             stats_power(st, mv, air);
+            int64_t pn = pump_now(&S.pump, now); /* G18: a battery/air sample every 10 min for the upload */
+            power_log_maybe(rtc_power(), st->ride_ms, pn > 0 ? (uint32_t)pn : 0, mv, air);
             enum batt_state bs = batt_update(&batt, mv, air);
             if (bs == BATT_STOP)
                 controlled_stop_lowbatt(mv);

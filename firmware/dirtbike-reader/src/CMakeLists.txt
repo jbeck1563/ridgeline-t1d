@@ -1,14 +1,15 @@
 if(SIM) # env e290-sim: the host tests' fake pump in place of the BLE link (sim_pump.c)
-    set(srcs main.c sim_pump.c ../host_test/fake_pump.c epd.c display.c power.c store.c setup.c)
+    set(srcs main.c sim_pump.c ../host_test/fake_pump.c epd.c display.c power.c store.c setup.c upload.c)
     set(incs . ../host_test)
 else()
-    set(srcs main.c ble.c epd.c display.c power.c store.c setup.c)
+    set(srcs main.c ble.c epd.c display.c power.c store.c setup.c upload.c)
     set(incs .)
 endif()
 idf_component_register(SRCS ${srcs}
                        INCLUDE_DIRS ${incs}
                        REQUIRES core bt nvs_flash esp_wifi esp_netif esp_http_server esp_adc
-                                esp_driver_gpio esp_driver_spi esp_driver_tsens esp_pm esp_timer)
+                                esp_driver_gpio esp_driver_spi esp_driver_tsens esp_pm esp_timer
+                                esp_http_client esp_app_format mbedtls)
 if(SIM AND NOT CMAKE_BUILD_EARLY_EXPANSION)
     target_compile_definitions(${COMPONENT_LIB} PRIVATE SIM)
 endif()
