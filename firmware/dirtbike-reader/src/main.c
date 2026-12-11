@@ -17,10 +17,16 @@
 
 static const char *TAG = "main";
 
-static bool button_held(void)
+static bool button_down(void)
 {
     gpio_config_t btn = {.pin_bit_mask = 1ull << PIN_BUTTON, .mode = GPIO_MODE_INPUT, .pull_up_en = 1};
     gpio_config(&btn);
+    return gpio_get_level(PIN_BUTTON) == 0;
+}
+
+static bool button_held(void)
+{
+    button_down();
     for (int t = 0; t < BUTTON_HOLD_MS; t += 50) {
         if (gpio_get_level(PIN_BUTTON))
             return false;
@@ -47,10 +53,27 @@ void app_main(void)
         rtc_set_lowbatt(false);
     }
     store_log_reset((uint8_t)rr);
+    /* A new ride after a power-on or a wake from deep sleep (off, low battery, power loss); a
+     * watchdog, panic, brown-out or supervisor restart carries the ride graph and summary on. */
+    rtc_ride_begin(rr == ESP_RST_POWERON || rr == ESP_RST_DEEPSLEEP);
     ESP_LOGI(TAG, "boot: reset reason %d, battery %d mV", rr, mv);
 
     /* Erase whatever the panel kept from before this reset, before any radio starts. */
     display_start();
+    /* G9: running on the supercap alone, the battery side is gone. Not while the button is down:
+     * the setup hold must stay reachable if "hold-up fitted" was ticked without the hardware. */
+    if (store_holdup() && !button_down()) {
+        holdup_t h = {0};
+        bool lost = false;
+        for (int i = 0; i < HOLDUP_LOST_SAMPLES && !lost; i++) {
+            lost = holdup_update(&h, power_battery_present());
+            vTaskDelay(pdMS_TO_TICKS(100));
+        }
+        if (lost) {
+            display_message("NO DATA", "POWER LOST", "CHECK BATTERY");
+            power_power_lost();
+        }
+    }
     display_message("NO DATA", "CONNECTING", NULL);
 
     if (mv > 0 && mv < VBAT_LOW_MV) {

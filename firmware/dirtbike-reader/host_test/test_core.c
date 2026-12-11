@@ -18,6 +18,7 @@
 #include "pumpx2_data.h"
 #include "render.h"
 #include "session.h"
+#include "stats.h"
 #include "view.h"
 
 static int fails, checks;
@@ -589,6 +590,64 @@ static void test_policy(void)
     CHECK(button_update(&b, true, 30000, OFF_HOLD_MS) == BTN_NONE); /* once per hold */
     CHECK(OFF_HOLD_MS == 3000);
 
+    /* Off needs two holds with a release between, within OFF_CONFIRM_MS (moonshot W17). */
+    offreq_t o = {0};
+    button_t ob = {0};
+    CHECK(button_update(&ob, false, 0, OFF_HOLD_MS) == BTN_NONE);
+    CHECK(!off_confirm(&o, button_update(&ob, true, 1000, OFF_HOLD_MS), 1000));
+    CHECK(!off_confirm(&o, button_update(&ob, true, 1000 + OFF_HOLD_MS, OFF_HOLD_MS), 1000 + OFF_HOLD_MS));
+    CHECK(off_armed(&o, 1000 + OFF_HOLD_MS));
+    for (int64_t t = 1000 + OFF_HOLD_MS; t < 60000; t += 100) /* held on: a strap or a crash */
+        CHECK(!off_confirm(&o, button_update(&ob, true, t, OFF_HOLD_MS), t));
+    CHECK(!off_armed(&o, 60000));
+    CHECK(!off_confirm(&o, button_update(&ob, false, 60000, OFF_HOLD_MS), 60000));
+    CHECK(!off_confirm(&o, button_update(&ob, true, 61000, OFF_HOLD_MS), 61000));
+    CHECK(!off_confirm(&o, button_update(&ob, true, 61000 + OFF_HOLD_MS, OFF_HOLD_MS), 61000 + OFF_HOLD_MS));
+    int64_t t2 = 61000 + OFF_HOLD_MS;
+    CHECK(!off_confirm(&o, button_update(&ob, false, t2 + 500, OFF_HOLD_MS), t2 + 500));
+    CHECK(!off_confirm(&o, button_update(&ob, true, t2 + 1000, OFF_HOLD_MS), t2 + 1000));
+    CHECK(off_confirm(&o, button_update(&ob, true, t2 + 1000 + OFF_HOLD_MS, OFF_HOLD_MS), t2 + 1000 + OFF_HOLD_MS));
+    o = (offreq_t){0}; /* the second hold too late: it only arms again */
+    CHECK(!off_confirm(&o, BTN_HOLD, 0));
+    CHECK(!off_confirm(&o, BTN_HOLD, OFF_CONFIRM_MS));
+    CHECK(off_armed(&o, OFF_CONFIRM_MS) && off_confirm(&o, BTN_HOLD, OFF_CONFIRM_MS + 1));
+
+    /* Low battery: three low minutes in a row, colder cells get 100 mV (moonshot W5, G3). */
+    batt_t bt = {0};
+    CHECK(batt_update(&bt, 3900, 20) == BATT_OK);
+    CHECK(batt_update(&bt, 3300, 20) == BATT_OK); /* one sag: not a stop */
+    CHECK(batt_update(&bt, 3900, 20) == BATT_OK && bt.below == 0);
+    bt = (batt_t){0};
+    CHECK(batt_update(&bt, 3440, 20) == BATT_WARN && batt_update(&bt, 3440, 20) == BATT_WARN);
+    CHECK(batt_update(&bt, -1, 20) == BATT_WARN); /* ADC failure: no change */
+    CHECK(batt_update(&bt, 3440, 20) == BATT_STOP);
+    bt = (batt_t){0};
+    for (int i = 0; i < 10; i++)
+        CHECK(batt_update(&bt, 3400, -5) == BATT_WARN); /* cold: stop at 3.35 V */
+    CHECK(batt_update(&bt, 3340, -5) == BATT_WARN && batt_update(&bt, 3340, -5) == BATT_WARN &&
+          batt_update(&bt, 3340, -5) == BATT_STOP);
+    bt = (batt_t){0};
+    CHECK(batt_update(&bt, 3449, 0) == BATT_WARN && batt_update(&bt, 3449, 0) == BATT_WARN &&
+          batt_update(&bt, 3449, 0) == BATT_STOP); /* 0 C is not cold */
+    bt = (batt_t){0};
+    CHECK(batt_update(&bt, 3650, 20) == BATT_OK && batt_update(&bt, 3400, 20) == BATT_WARN); /* averaged */
+
+    /* Hold-up: five absent polls in a row (0.5 s) is a power loss; a glitch is ridden through. */
+    holdup_t h = {0};
+    for (int i = 0; i < 4; i++)
+        CHECK(!holdup_update(&h, false));
+    CHECK(!holdup_update(&h, true));
+    for (int i = 0; i < 4; i++)
+        CHECK(!holdup_update(&h, false));
+    CHECK(holdup_update(&h, false) && holdup_update(&h, false));
+    CHECK(!holdup_update(&h, true));
+
+    CHECK(!secret_should_erase(1) && !secret_should_erase(2) && secret_should_erase(3));
+
+    CHECK(batt_percent(4300) == 100 && batt_percent(4200) == 100 && batt_percent(4150) == 95 &&
+          batt_percent(3800) == 48 && batt_percent(VBAT_LOW_MV) == 0 && batt_percent(3000) == 0 &&
+          batt_percent(-1) == 0);
+
     /* Auto-off: 3 hours without a pump link, from boot or the last drop. */
     int64_t t0 = 5000000, three_h = 3LL * 3600 * 1000;
     CHECK(AUTO_OFF_MS == three_h);
@@ -654,23 +713,52 @@ static void test_view(void)
     CHECK(v.big == BIG_DASHES && !strcmp(v.bar, "SYNCING"));
     d.have_clock = true;
 
+    /* LO and HI are alerts, never the calm PUMP OK state (moonshot W3). */
     d.egv.status = EGV_LOW;
     view_compute(&in, now, &v);
-    CHECK(v.big == BIG_LO && v.current);
+    CHECK(v.big == BIG_LO && !v.current && v.alert == GA_LOW && !strcmp(v.bar, "LOW GLUCOSE") && v.bar_alert);
     d.egv.status = EGV_HIGH;
     view_compute(&in, now, &v);
-    CHECK(v.big == BIG_HI);
+    CHECK(v.big == BIG_HI && !v.current && v.alert == GA_HIGH && !strcmp(v.bar, "HIGH GLUCOSE") && v.bar_alert);
     d.egv.status = EGV_UNAVAILABLE;
     view_compute(&in, now, &v);
-    CHECK(v.big == BIG_DASHES && !strcmp(v.sub, "NO CGM") && !v.current);
+    CHECK(v.big == BIG_DASHES && !strcmp(v.sub, "NO CGM") && !v.current && v.alert == GA_NONE);
+
+    /* CGMStatus only explains a missing reading (moonshot W13): a value the pump shows is shown. */
+    d.cgm_session = 1;
+    view_compute(&in, now, &v);
+    CHECK(v.big == BIG_DASHES && !strcmp(v.sub, "WARMUP") && !strcmp(v.bar, "WARMUP"));
+    d.cgm_session = 0;
+    view_compute(&in, now, &v);
+    CHECK(!strcmp(v.bar, "SENSOR OFF") && !strcmp(v.sub, "SENSOR OFF"));
+    d.cgm_session = 3;
+    view_compute(&in, now, &v);
+    CHECK(!strcmp(v.bar, "SENSOR OFF"));
+    d.cgm_session = 9; /* a state this firmware does not know: no guess */
+    view_compute(&in, now, &v);
+    CHECK(!strcmp(v.bar, "NO CGM"));
     d.egv.status = EGV_VALID;
     d.cgm_session = 1;
     view_compute(&in, now, &v);
-    CHECK(v.big == BIG_DASHES && !strcmp(v.sub, "WARMUP"));
-    d.cgm_session = 0;
-    view_compute(&in, now, &v);
-    CHECK(!strcmp(v.bar, "SENSOR OFF"));
+    CHECK(v.big == BIG_VALUE && !strcmp(v.digits, "12.4") && v.current);
+    d.cgm_session = 0; /* stopped, the last reading 60 min old: the sensor's reason first (W14) */
+    view_compute(&in, now + 58 * 60000, &v);
+    CHECK(v.big == BIG_DASHES && !strcmp(v.bar, "SENSOR OFF") && !strcmp(v.sub, "SENSOR OFF") &&
+          !strcmp(v.age, "60m"));
     d.cgm_session = 2;
+    view_compute(&in, now + 58 * 60000, &v);
+    CHECK(!strcmp(v.sub, "LAST 14:32 (60 MIN)") && !strcmp(v.bar, "NO CURRENT DATA"));
+    view_compute(&in, now + 1100 * 60000LL, &v);
+    CHECK(!strcmp(v.sub, "LAST 14:32 (>999 MIN)") && !strcmp(v.age, ">999m"));
+    /* readingTime 0 (real capture 000323..., status 4): no clock, no 999 MIN (W14). */
+    egv_t keep = d.egv;
+    d.egv = (egv_t){.reading_time = 0, .mgdl = 0, .status = EGV_UNAVAILABLE};
+    view_compute(&in, now, &v);
+    CHECK(v.big == BIG_DASHES && !strcmp(v.sub, "NO CGM") && !v.clock[0] && !v.age[0]);
+    d.egv.status = EGV_VALID; /* even if it claims VALID */
+    view_compute(&in, now, &v);
+    CHECK(v.big == BIG_DASHES && !strcmp(v.sub, "NO CGM"));
+    d.egv = keep;
 
     /* Arrow fallback from the trend rate when HomeScreenMirror is for an older reading. */
     d.hsm_for_reading = d.egv.reading_time - 300;
@@ -696,6 +784,184 @@ static void test_view(void)
     for (uint32_t t = 0; t < 400; t++)
         ride_add(&ride, 1000 + t * 300, 100);
     CHECK(ride.count == RIDE_MAX);
+    /* RTC mirror check after a reset: points the pump clock calls the future go (moonshot G7). */
+    uint32_t last = 1000 + 399 * 300;
+    ride_prune_future(&ride, last + 300);
+    CHECK(ride.count == RIDE_MAX);
+    ride_prune_future(&ride, last - 10 * 300);
+    CHECK(ride.count == RIDE_MAX - 9);
+    bool none_future = true, oldest_kept = false;
+    for (int i = 0; i < ride.count; i++) {
+        none_future &= ride.pt[i].t <= last - 9 * 300;
+        oldest_kept |= ride.pt[i].t == last - (RIDE_MAX - 1) * 300;
+    }
+    CHECK(none_future && oldest_kept);
+    ride_add(&ride, last + 300, 90); /* the next add overwrites the oldest point, not a kept one */
+    ride_add(&ride, last + 600, 90);
+    int have_new = 0;
+    for (int i = 0; i < ride.count; i++)
+        have_new += ride.pt[i].t > last;
+    CHECK(ride.count == RIDE_MAX - 7 && have_new == 2);
+    ride_prune_future(&ride, 0);
+    CHECK(ride.count == 0 && ride.head == 0);
+}
+
+/* ---- glucose alert screens (moonshot G1, G2), now clock (G6), off confirm bar (W17) ------ */
+static void test_alerts(void)
+{
+    pump_data_t d = {0};
+    d.cgm_session = 2;
+    d.have_egv = d.have_clock = d.have_hsm = true;
+    int64_t now = 50000;
+    d.egv = (egv_t){.reading_time = 8 * 86400 + 9 * 3600 + 5 * 60, .mgdl = 120, .status = EGV_VALID};
+    d.clock_pump = d.egv.reading_time + 60;
+    d.clock_mono_ms = now;
+    d.hsm = (hsm_t){.trend_icon = 4, .alert_icon = 255};
+    d.hsm_for_reading = d.egv.reading_time;
+    ui_in_t in = {.pump = &d, .link_up = true, .mmol = true};
+    view_t v;
+
+    view_compute(&in, now, &v);
+    CHECK(v.current && v.alert == GA_NONE && !strcmp(v.now, "09:06") && !strcmp(v.clock, "09:05"));
+    view_compute(&in, now + 61000, &v);
+    CHECK(!strcmp(v.now, "09:07"));
+
+    /* Threshold in the shown units, default 3.9 mmol/L = 70 mg/dL: what reads 3.9 alerts. */
+    CHECK(mmol_tenths(69) == 38 && mmol_tenths(70) == 39 && mmol_tenths(71) == 39 && mmol_tenths(72) == 40);
+    struct { int mgdl; bool mmol; int low; enum glu_alert want; } T[] = {
+        {72, true, 0, GA_NONE},  {71, true, 0, GA_LOW},   {70, true, 0, GA_LOW},  {40, true, 0, GA_LOW},
+        {71, false, 0, GA_NONE}, {70, false, 0, GA_LOW},  {81, true, 81, GA_LOW}, {82, true, 81, GA_NONE},
+        {81, false, 81, GA_LOW}, {82, false, 81, GA_NONE},
+    };
+    for (size_t i = 0; i < sizeof T / sizeof T[0]; i++) {
+        d.egv.mgdl = (uint16_t)T[i].mgdl;
+        in.mmol = T[i].mmol;
+        in.low_mgdl = T[i].low;
+        view_compute(&in, now, &v);
+        CHECK(v.alert == T[i].want);
+        CHECK(T[i].want == GA_NONE ? v.current && !strcmp(v.bar, "PUMP OK")
+                                   : !v.current && !strcmp(v.bar, "LOW GLUCOSE") && v.bar_alert);
+    }
+    in.mmol = true;
+    in.low_mgdl = 0;
+
+    /* The pump's own LOW / HIGH alert icon, only when it belongs to the shown reading. */
+    d.egv.mgdl = 120;
+    d.hsm.alert_icon = ALERT_ICON_LOW;
+    view_compute(&in, now, &v);
+    CHECK(v.alert == GA_LOW && !strcmp(v.digits, "6.7") && !v.current);
+    d.hsm_for_reading = d.egv.reading_time - 300;
+    view_compute(&in, now, &v);
+    CHECK(v.alert == GA_NONE && v.current);
+    d.hsm_for_reading = d.egv.reading_time;
+    d.hsm.alert_icon = ALERT_ICON_HIGH;
+    d.egv.mgdl = 250;
+    view_compute(&in, now, &v);
+    CHECK(v.alert == GA_HIGH && !strcmp(v.bar, "HIGH GLUCOSE") && !v.current);
+    d.hsm.alert_icon = 255;
+
+    /* Old (outlined) low value: still LOW; expired: no value, so no alert. */
+    d.egv.mgdl = 65;
+    view_compute(&in, now + 8 * 60000, &v);
+    CHECK(v.outlined && v.alert == GA_LOW && !strcmp(v.bar, "OLD 9 MIN"));
+    view_compute(&in, now + 20 * 60000, &v);
+    CHECK(v.big == BIG_DASHES && v.alert == GA_NONE && !strcmp(v.bar, "NO CURRENT DATA"));
+
+    /* Link down with a fresh low value: the link problem keeps the bar, the screen still inverts. */
+    in.link_up = false;
+    in.link_down_since_ms = now - 60000;
+    view_compute(&in, now, &v);
+    CHECK(v.alert == GA_LOW && !strcmp(v.bar, "NO PUMP LINK 1m"));
+    in.link_up = true;
+
+    /* Falling fast: double-down arrow on a fresh value under 5.5 mmol/L. */
+    d.hsm.trend_icon = 7;
+    d.egv.mgdl = 98;
+    view_compute(&in, now, &v);
+    CHECK(v.alert == GA_FALLING && !strcmp(v.bar, "FALLING FAST") && v.arrow == 7 && !v.current);
+    d.egv.mgdl = 99;
+    view_compute(&in, now, &v);
+    CHECK(v.alert == GA_NONE && v.current);
+    d.egv.mgdl = 98;
+    d.hsm.trend_icon = 6;
+    view_compute(&in, now, &v);
+    CHECK(v.alert == GA_NONE);
+    d.hsm.trend_icon = 7;
+    d.egv.mgdl = 66; /* low and falling: LOW wins */
+    view_compute(&in, now, &v);
+    CHECK(v.alert == GA_LOW && !strcmp(v.bar, "LOW GLUCOSE"));
+    d.egv.mgdl = 98;
+    view_compute(&in, now + 7 * 60000, &v); /* old: no arrow, no emphasis */
+    CHECK(v.alert == GA_NONE && v.arrow == 0);
+    d.hsm_for_reading = d.egv.reading_time - 300; /* fallback arrow from the rate */
+    d.egv.trend_rate = -3;
+    view_compute(&in, now, &v);
+    CHECK(v.alert == GA_FALLING && v.arrow == 7);
+    d.hsm_for_reading = d.egv.reading_time;
+    d.hsm.trend_icon = 4;
+
+    /* Off armed: its own bar, whatever else is going on. */
+    in.off_armed = true;
+    view_compute(&in, now, &v);
+    CHECK(!strcmp(v.bar, "HOLD AGAIN = OFF") && !v.current);
+    in.off_armed = false;
+
+    /* Never PUMP OK beside an alert, whatever the order of the other inputs. */
+    for (int mg = 30; mg < 420; mg += 7)
+        for (int st = EGV_VALID; st <= EGV_HIGH; st++)
+            for (int icon = 0; icon < 3; icon++) {
+                d.egv.mgdl = (uint16_t)mg;
+                d.egv.status = (uint8_t)st;
+                d.hsm.alert_icon = icon == 0 ? 255 : icon == 1 ? ALERT_ICON_LOW : ALERT_ICON_HIGH;
+                d.hsm.trend_icon = (uint8_t)(mg % 8);
+                view_compute(&in, now, &v);
+                CHECK((v.alert == GA_NONE) == v.current);
+                CHECK(v.alert == GA_NONE || strcmp(v.bar, "PUMP OK"));
+            }
+}
+
+static void test_stats(void)
+{
+    ride_stats_t s;
+    stats_start(&s);
+    stats_tick(&s, false, 5000); /* boot: not a gap until the link has been up */
+    CHECK(s.longest_gap_ms == 0 && s.drops == 0 && s.ride_ms == 5000);
+    stats_tick(&s, true, 100);
+    CHECK(s.connects == 1 && s.link_up_ms == 100);
+    stats_tick(&s, true, 60000);
+    stats_tick(&s, false, 100);
+    stats_tick(&s, false, 30000);
+    stats_tick(&s, true, 100);
+    stats_tick(&s, false, 100);
+    stats_tick(&s, false, 5000);
+    CHECK(s.drops == 2 && s.connects == 2 && s.longest_gap_ms == 30100 && s.gap_ms == 5100);
+    stats_rssi(&s, -70);
+    stats_rssi(&s, -90);
+    stats_rssi(&s, 127); /* not available */
+    stats_rssi(&s, -80);
+    CHECK(s.rssi_min == -90 && s.rssi_last == -80 && s.rssi_n == 3 && s.rssi_sum == -240);
+    stats_low(&s, true);
+    stats_low(&s, true);
+    stats_low(&s, false);
+    stats_low(&s, true);
+    CHECK(s.low_alerts == 2);
+    stats_reading(&s);
+    stats_power(&s, 3900, 12);
+    stats_power(&s, 3750, -3);
+    stats_power(&s, -1, 20);
+    CHECK(s.vbat_min_mv == 3750 && s.air_min_c == -3 && s.readings == 1);
+    s.resets = 1;
+    char out[300];
+    stats_format(&s, out, sizeof out);
+    CHECK(!strcmp(out, "0 h 01 min, link up 59%, 2 drops, longest gap 0 min 30 s, 1 readings, 2 low alerts, "
+                       "RSSI min -90 avg -80 dBm, battery min 3.75 V, air min -3 C, 1 resets, 0 power losses"));
+    char tiny[20];
+    stats_format(&s, tiny, sizeof tiny); /* truncates, never overruns */
+    CHECK(strlen(tiny) == sizeof tiny - 1);
+    stats_start(&s);
+    stats_format(&s, out, sizeof out);
+    CHECK(!strcmp(out, "0 h 00 min, link up 0%, 0 drops, longest gap 0 min 00 s, 0 readings, 0 low alerts, "
+                       "0 resets, 0 power losses"));
 }
 
 /* ---- screens: write PBMs so a person can look at every state ------------------------------ */
@@ -710,6 +976,8 @@ static void pbm(const char *dir, const char *name, const fb_t *fb)
     fwrite(fb->px, 1, FB_BYTES, f);
     fclose(f);
 }
+
+static int pix(const fb_t *fb, int x, int y) { return fb->px[(y * FB_W + x) >> 3] >> (7 - (x & 7)) & 1; }
 
 static void test_screens(const char *dir)
 {
@@ -728,23 +996,56 @@ static void test_screens(const char *dir)
     ui_in_t in = {.pump = &d, .link_up = true, .mmol = true};
     view_t v;
     int64_t pn = d.clock_pump;
-    struct { const char *name; int64_t dt; int arrow; bool link; int status; } cases[] = {
-        {"current", 0, 3, true, EGV_VALID},    {"double_up", 0, 1, true, EGV_VALID},
-        {"down", 0, 6, true, EGV_VALID},       {"old_9min", 7 * 60000, 3, true, EGV_VALID},
-        {"no_current_data", 21 * 60000, 3, true, EGV_VALID}, {"no_link_2min", 0, 4, false, EGV_VALID},
-        {"low", 0, 0, true, EGV_LOW},
+    struct { const char *name; int64_t dt; int arrow; bool link; int status; int mgdl; int icon; enum glu_alert want; } cases[] = {
+        {"current", 0, 3, true, EGV_VALID, 223, 255, GA_NONE},
+        {"double_up", 0, 1, true, EGV_VALID, 223, 255, GA_NONE},
+        {"down", 0, 6, true, EGV_VALID, 223, 255, GA_NONE},
+        {"old_9min", 7 * 60000, 3, true, EGV_VALID, 223, 255, GA_NONE},
+        {"no_current_data", 21 * 60000, 3, true, EGV_VALID, 223, 255, GA_NONE},
+        {"no_link_2min", 0, 4, false, EGV_VALID, 223, 255, GA_NONE},
+        {"lo", 0, 0, true, EGV_LOW, 39, 255, GA_LOW},
+        {"low_value", 0, 6, true, EGV_VALID, 62, 255, GA_LOW},
+        {"low_icon", 0, 5, true, EGV_VALID, 75, ALERT_ICON_LOW, GA_LOW},
+        {"low_old", 8 * 60000, 6, true, EGV_VALID, 62, 255, GA_LOW},
+        {"low_no_link", 0, 6, false, EGV_VALID, 62, 255, GA_LOW},
+        {"falling_fast", 0, 7, true, EGV_VALID, 90, 255, GA_FALLING},
+        {"high_icon", 0, 2, true, EGV_VALID, 290, ALERT_ICON_HIGH, GA_HIGH},
+        {"hi", 0, 0, true, EGV_HIGH, 401, 255, GA_HIGH},
     };
     for (size_t i = 0; i < sizeof cases / sizeof cases[0]; i++) {
         d.hsm.trend_icon = (uint8_t)cases[i].arrow;
+        d.hsm.alert_icon = (uint8_t)cases[i].icon;
         d.egv.status = (uint8_t)cases[i].status;
+        d.egv.mgdl = (uint16_t)cases[i].mgdl;
         in.link_up = cases[i].link;
         in.link_down_since_ms = -2 * 60000;
         view_compute(&in, cases[i].dt, &v);
+        CHECK(v.alert == cases[i].want && (v.alert == GA_NONE || strcmp(v.bar, "PUMP OK")));
         render_main(&fb, &v, &ride, pn + cases[i].dt / 1000, (unsigned)i);
+        /* LOW inverts the whole screen: the empty gap left of the right column turns black. */
+        CHECK(pix(&fb, 199, 50) == (v.alert == GA_LOW));
+        /* The live-ness strip swaps edges on every refresh. */
+        int sl = (i & 1) ? FB_W - 3 : 2, so = (i & 1) ? 2 : FB_W - 3, inv = v.alert == GA_LOW;
+        CHECK(pix(&fb, sl, 60) != inv && pix(&fb, so, 60) == inv && pix(&fb, sl, 127) != inv);
         if (dir)
             pbm(dir, cases[i].name, &fb);
     }
-    CHECK(fb.px[0] == 0); /* LO current: status bar not inverted */
+    d.egv.mgdl = 223;
+    d.egv.status = EGV_VALID;
+    d.hsm.alert_icon = 255;
+    in.off_armed = true; /* first 3 s hold */
+    view_compute(&in, 0, &v);
+    render_main(&fb, &v, &ride, pn, 0);
+    CHECK(pix(&fb, 150, 5) == 1); /* inverted bar */
+    if (dir)
+        pbm(dir, "hold_again_off", &fb);
+    in.off_armed = false;
+    d.cgm_session = 0;
+    view_compute(&in, 70 * 60000, &v);
+    render_main(&fb, &v, &ride, pn + 70 * 60, 0);
+    if (dir)
+        pbm(dir, "sensor_off_old", &fb);
+    d.cgm_session = 2;
     /* Long link loss with an expired reading, a sensor warm-up, and a pairing step. */
     d.egv.status = EGV_VALID;
     in.link_up = false;
@@ -783,6 +1084,8 @@ static void test_screens(const char *dir)
         pbm(dir, "setup", &fb);
         render_message(&fb, "PAIRING", "JPAKE 2/4", "KEEP PUMP CLOSE");
         pbm(dir, "pairing", &fb);
+        render_message(&fb, "NO DATA", "POWER LOST", "CHECK BATTERY"); /* hold-up stop (G9) */
+        pbm(dir, "power_lost", &fb);
     }
 }
 
@@ -919,6 +1222,8 @@ int main(int argc, char **argv)
     test_jpake_vectors();
     test_policy();
     test_view();
+    test_alerts();
+    test_stats();
     test_session();
     test_handshakes(getenv("HANDSHAKES") ? atoi(getenv("HANDSHAKES")) : 2000);
     test_screens(argc > 1 ? argv[1] : NULL);

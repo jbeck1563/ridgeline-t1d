@@ -3,6 +3,7 @@
 #include <stddef.h>
 #include <string.h>
 
+#include "board.h"
 #include "esp_attr.h"
 #include "esp_log.h"
 #include "esp_rom_crc.h"
@@ -81,6 +82,51 @@ void store_forget(bool bonds_too)
     ESP_LOGW(TAG, "pairing erased%s", bonds_too ? ", bonds erased" : "");
 }
 
+static int get_u16(const char *key, int dflt)
+{
+    nvs_handle_t h;
+    uint16_t v;
+    int out = dflt;
+    if (nvs_open(NS, NVS_READONLY, &h) == ESP_OK) {
+        if (nvs_get_u16(h, key, &v) == ESP_OK)
+            out = v;
+        nvs_close(h);
+    }
+    return out;
+}
+
+static void set_u16(const char *key, int v)
+{
+    nvs_handle_t h;
+    if (nvs_open(NS, NVS_READWRITE, &h) == ESP_OK) {
+        nvs_set_u16(h, key, (uint16_t)v);
+        nvs_commit(h);
+        nvs_close(h);
+    }
+}
+
+int store_low_mgdl(void)
+{
+    int v = get_u16("low", LOW_DEFAULT_MGDL);
+    return v < LOW_MIN_MGDL || v > LOW_MAX_MGDL ? LOW_DEFAULT_MGDL : v;
+}
+
+void store_set_low_mgdl(int v)
+{
+    set_u16("low", v < LOW_MIN_MGDL ? LOW_MIN_MGDL : v > LOW_MAX_MGDL ? LOW_MAX_MGDL : v);
+}
+
+int store_vbat_scale_milli(void)
+{
+    int v = get_u16("vscale", VBAT_SCALE_MILLI);
+    return v < VBAT_SCALE_MIN_MILLI || v > VBAT_SCALE_MAX_MILLI ? VBAT_SCALE_MILLI : v;
+}
+
+void store_set_vbat_scale_milli(int v) { set_u16("vscale", v); }
+
+bool store_holdup(void) { return get_u16("holdup", 0) != 0; }
+void store_set_holdup(bool on) { set_u16("holdup", on); }
+
 bool store_mmol(void)
 {
     nvs_handle_t h;
@@ -156,3 +202,65 @@ bool rtc_take_code(char out[7])
 void rtc_set_uptime(uint32_t s) { rtc.uptime_s = s; }
 bool rtc_lowbatt(void) { return rtc.lowbatt; }
 void rtc_set_lowbatt(bool on) { rtc.lowbatt = on; }
+
+/* ---- ride graph mirror and ride summary in RTC memory ---- */
+static RTC_NOINIT_ATTR struct {
+    uint32_t magic;
+    ride_t ride;
+    ride_stats_t stats;
+    uint8_t saved; /* the summary is in NVS already */
+    uint32_t crc;
+} rr;
+
+static uint32_t rr_crc(void) { return esp_rom_crc32_le(0, (const uint8_t *)&rr, offsetof(typeof(rr), crc)); }
+
+void rtc_ride_begin(bool new_ride)
+{
+    bool valid = rr.magic == RTC_MAGIC && rr.crc == rr_crc() && rr.stats.version == STATS_VERSION &&
+                 rr.ride.count >= 0 && rr.ride.count <= RIDE_MAX && rr.ride.head >= 0 && rr.ride.head < RIDE_MAX;
+    if (valid && !new_ride) {
+        if (rr.stats.ride_ms && rr.stats.resets < 255) /* not the restart that closes setup */
+            rr.stats.resets++;
+        ESP_LOGW(TAG, "ride carries on after a reset: %d graph points", rr.ride.count);
+    } else {
+        if (valid && !rr.saved && rr.stats.ride_ms) /* ended without a save (power loss, crash) */
+            store_save_ride();
+        memset(&rr, 0, sizeof rr);
+        rr.magic = RTC_MAGIC;
+        stats_start(&rr.stats);
+    }
+    rr.saved = 0;
+    rtc_ride_commit();
+}
+
+ride_t *rtc_ride(void) { return &rr.ride; }
+ride_stats_t *rtc_stats(void) { return &rr.stats; }
+void rtc_ride_commit(void) { rr.crc = rr_crc(); }
+
+void store_save_ride(void)
+{
+    nvs_handle_t h;
+    if (nvs_open(NS, NVS_READWRITE, &h) != ESP_OK)
+        return;
+    bool ok = nvs_set_blob(h, "ride", &rr.stats, sizeof rr.stats) == ESP_OK && nvs_commit(h) == ESP_OK;
+    nvs_close(h);
+    if (ok) {
+        rr.saved = 1;
+        rtc_ride_commit();
+    }
+    char line[240];
+    stats_format(&rr.stats, line, sizeof line);
+    ESP_LOGI(TAG, "ride saved (%d): %s", ok, line);
+}
+
+bool store_last_ride(ride_stats_t *out)
+{
+    nvs_handle_t h;
+    size_t len = sizeof *out;
+    bool ok = false;
+    if (nvs_open(NS, NVS_READONLY, &h) == ESP_OK) {
+        ok = nvs_get_blob(h, "ride", out, &len) == ESP_OK && len == sizeof *out && out->version == STATS_VERSION;
+        nvs_close(h);
+    }
+    return ok;
+}

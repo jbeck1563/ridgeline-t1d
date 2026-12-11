@@ -3,9 +3,16 @@
 #include <stdbool.h>
 
 void power_init(void);
-/* Battery voltage in mV, averaged over 16 samples; -1 if the ADC failed. */
+/* Battery voltage in mV, averaged over 16 samples, times the calibrated scale; -1 if the ADC failed. */
 int power_vbat_mv(void);
-/* Riding mode: 80 MHz max, automatic light sleep between BLE events. */
+/* The divider's output at the ADC pin in mV (setup page calibration), -1 if the ADC failed. */
+int power_vbat_pin_mv(void);
+int power_vbat_scale_milli(void);
+void power_set_vbat_scale_milli(int s); /* after a setup-page calibration (also saved in NVS) */
+/* Hold-up sense (G9): the battery side of the hold-up diode is powered. Meaningless unless the
+ * hold-up is fitted (store_holdup()). */
+bool power_battery_present(void);
+/* Riding mode: 40-80 MHz, BLE modem sleep, no automatic light sleep (report 5.3). */
 void power_riding(void);
 /* Hold full CPU speed and no light sleep (JPAKE handshake). */
 void power_boost(bool on);
@@ -14,3 +21,6 @@ void power_deep_sleep(int seconds);
 /* User off: the OFF screen (why: third line or NULL), wait for the button to be let go, then
  * deep sleep until it is pressed. The caller ends the BLE link first. Never returns. */
 void power_off(const char *why);
+/* After a hold-up power-loss screen: deep sleep until the battery side comes back (GPIO17 low)
+ * or the button. Never returns. */
+void power_power_lost(void);

@@ -4,7 +4,9 @@
  * time runs a fixed demo cycle, so every state shows within two minutes:
  *   0-40 s   readings every 5 pump minutes, the ride graph and trend arrow follow a glucose curve
  *   40-85 s  pump out of range: NO PUMP LINK, the value goes OLD after 6 min, then dashes after 15
- *   85-120 s readings again with the battery at 3.50 V: LOW BATT */
+ *   85-120 s readings again with the battery at 3.50 V: LOW BATT
+ * The curve (3 pump hours, 6 real minutes) dips to 3.3 mmol/L, so every few cycles the trough
+ * draws the LOW GLUCOSE screen. */
 #include <math.h>
 #include <string.h>
 
@@ -67,12 +69,12 @@ static void io_log(void *u, const char *msg)
     ESP_LOGW(TAG, "session: %s", msg);
 }
 
-static uint16_t curve(uint32_t t) { return (uint16_t)(150 + 80 * sinf((float)t * 6.2832f / 10800)); }
+static uint16_t curve(uint32_t t) { return (uint16_t)(150 + 90 * sinf((float)t * 6.2832f / 10800)); }
 
 static uint8_t arrow(uint32_t t)
 { /* HomeScreenMirror icon from the curve's slope in mg/dL per minute */
     float r = (float)(curve(t + 300) - curve(t)) / 5;
-    return r >= 2 ? 2 : r >= 1 ? 3 : r > -1 ? 4 : r > -2 ? 5 : 6;
+    return r >= 3 ? 1 : r >= 2 ? 2 : r >= 1 ? 3 : r > -1 ? 4 : r > -2 ? 5 : r > -3 ? 6 : 7;
 }
 
 static void link_end(int64_t now, const char *why)
@@ -112,6 +114,7 @@ void ride_run(const pairing_t *pairing, const char *code)
     for (int k = 24; k > 0; k--) /* two hours of canned history for the ride graph */
         ride_add(&ride, PUMP_T0 - PUMP_T0 % 300 - k * 300, curve(PUMP_T0 - k * 300));
     bool mmol = store_mmol();
+    int low_mgdl = store_low_mgdl();
     esp_task_wdt_add(NULL);
     gpio_config_t btn = {.pin_bit_mask = 1ull << PIN_BUTTON, .mode = GPIO_MODE_INPUT, .pull_up_en = 1};
     gpio_config(&btn);
@@ -119,6 +122,7 @@ void ride_run(const pairing_t *pairing, const char *code)
     uint32_t last_reading = 0;
     unsigned live = 0;
     button_t btn_state = {0};
+    offreq_t offreq = {0};
     int phase_was = -1;
     ESP_LOGI(TAG, "fake pump, clock x%d, %d s demo cycle", SPEED, CYCLE_S);
 
@@ -173,8 +177,8 @@ void ride_run(const pairing_t *pairing, const char *code)
             display_force_full();
             force = true;
         }
-        if (b == BTN_HOLD) {
-            ESP_LOGW(TAG, "off: button held");
+        if (off_confirm(&offreq, b, real)) {
+            ESP_LOGW(TAG, "off: button held twice");
             power_off(NULL);
         }
 
@@ -189,7 +193,8 @@ void ride_run(const pairing_t *pairing, const char *code)
         }
         ui_in_t in = {.pump = &pd, .link_up = link_up, .link_down_since_ms = link_down_since,
                       .problem = LP_NONE, .low_batt = mv > 0 && mv < VBAT_RESUME_MV,
-                      .cold = display_temp_c() < COLD_WARN_C, .mmol = mmol};
+                      .cold = display_temp_c() < COLD_WARN_C, .mmol = mmol, .low_mgdl = low_mgdl,
+                      .off_armed = off_armed(&offreq, real)};
         view_t v;
         view_compute(&in, now, &v);
         if (force || new_reading || memcmp(&v, &last_view, sizeof v) || now - last_draw >= 60000) {

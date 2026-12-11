@@ -13,18 +13,23 @@
 #include "esp_task_wdt.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
+#include "store.h"
 
 static const char *TAG = "power";
 static adc_oneshot_unit_handle_t adc;
 static adc_cali_handle_t cali;
 static adc_channel_t chan;
 static esp_pm_lock_handle_t boost_cpu, boost_sleep;
+static int scale_milli = VBAT_SCALE_MILLI;
 
 void power_init(void)
 {
+    scale_milli = store_vbat_scale_milli();
     gpio_config_t out = {.pin_bit_mask = 1ull << PIN_ADC_CTRL, .mode = GPIO_MODE_OUTPUT};
     gpio_config(&out);
     gpio_set_level(PIN_ADC_CTRL, 0);
+    gpio_config_t sense = {.pin_bit_mask = 1ull << PIN_HOLDUP_SENSE, .mode = GPIO_MODE_INPUT, .pull_up_en = 1};
+    gpio_config(&sense); /* harmless when nothing is fitted: the pin is free on the header */
     adc_unit_t unit;
     adc_oneshot_unit_init_cfg_t uc = {.unit_id = ADC_UNIT_1};
     if (adc_oneshot_io_to_channel(PIN_VBAT_ADC, &unit, &chan) != ESP_OK || adc_oneshot_new_unit(&uc, &adc) != ESP_OK) {
@@ -42,9 +47,9 @@ void power_init(void)
 
 #ifdef SIM
 int sim_vbat_mv = 3900; /* the simulator's ADC reads 0; sim_pump.c sets the demo value */
-int power_vbat_mv(void) { return sim_vbat_mv; }
+int power_vbat_pin_mv(void) { return sim_vbat_mv * 1000 / scale_milli; }
 #else
-int power_vbat_mv(void)
+int power_vbat_pin_mv(void)
 {
     if (!adc)
         return -1;
@@ -62,14 +67,27 @@ int power_vbat_mv(void)
         n++;
     }
     gpio_set_level(PIN_ADC_CTRL, 0);
-    return n ? (int)(sum / n * VBAT_SCALE) : -1;
+    return n ? sum / n : -1;
 }
 #endif
 
+int power_vbat_mv(void)
+{
+    int pin = power_vbat_pin_mv();
+    return pin > 0 ? pin * scale_milli / 1000 : -1;
+}
+
+int power_vbat_scale_milli(void) { return scale_milli; }
+void power_set_vbat_scale_milli(int s) { scale_milli = s; }
+
+bool power_battery_present(void) { return gpio_get_level(PIN_HOLDUP_SENSE) == 0; }
+
 void power_riding(void)
 {
-    /* 40-80 MHz (the BLE driver holds 80 while the radio works); 240 only while power_boost() is on */
-    esp_pm_config_t pm = {.max_freq_mhz = 240, .min_freq_mhz = 40, .light_sleep_enable = true};
+    /* 40-80 MHz (the BLE driver holds 80 while the radio works); 240 only while power_boost() is on.
+     * No automatic light sleep until the M6 soak shows it adds no link drops (report 5.3, moonshot
+     * W8): light sleep, BLE timing and SPI e-paper together are a known class of timing bugs. */
+    esp_pm_config_t pm = {.max_freq_mhz = 240, .min_freq_mhz = 40, .light_sleep_enable = false};
     esp_err_t e = esp_pm_configure(&pm);
     if (e != ESP_OK)
         ESP_LOGW(TAG, "esp_pm_configure: %s", esp_err_to_name(e));
@@ -100,6 +118,14 @@ void power_deep_sleep(int seconds)
     esp_sleep_enable_ext0_wakeup(PIN_BUTTON, 0);
     ESP_LOGW(TAG, "deep sleep (%d s)", seconds);
     esp_deep_sleep_start();
+}
+
+void power_power_lost(void)
+{
+    /* The screen says NO DATA; sleep until the battery side comes back or the button. */
+    rtc_gpio_pullup_en(PIN_HOLDUP_SENSE);
+    esp_sleep_enable_ext1_wakeup(1ull << PIN_HOLDUP_SENSE, ESP_EXT1_WAKEUP_ANY_LOW);
+    power_deep_sleep(0);
 }
 
 void power_off(const char *why)
