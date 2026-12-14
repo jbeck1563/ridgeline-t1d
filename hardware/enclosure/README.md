@@ -2,6 +2,8 @@
 
 A sealed, printable case for the Heltec Vision Master E290 (HT-VME290) and a 3000 mAh PL103665 LiPo, with a flush polycarbonate window and an angle-adjustable AMPS mount for the dashboard perch on the Mako360 damper. It charges through a sealed IP67 USB-C panel jack, so the lid opens only for service. Background and decisions: [docs/live-pump-data-plan.md](../../docs/live-pump-data-plan.md).
 
+For the whole build in order (parts, colour-coded wiring, assembly, flashing, first power-on), see the [build guide](../build-guide/index.html).
+
 DIY and at your own risk. The reader is a glance display: the pump and CGM stay the source of truth, and nothing on it is for dosing decisions.
 
 Everything is generated from one parametric file, [`enclosure.scad`](enclosure.scad). The STL files in [`stl/`](stl) and the previews in [`images/`](images) are exports of the default parameters.
