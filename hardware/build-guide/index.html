@@ -1,0 +1,541 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ridgeline reader: build guide</title>
+<style>
+  :root {
+    --ink: #1b2430; --muted: #5a6675; --line: #d5dce5; --bg: #f6f8fb; --card: #fff;
+    --red: #d62828; --blk: #1a1a1a; --org: #ef8a00; --yel: #c99700; --blu: #1c6dd0; --grn: #23914a; --pur: #7b2cbf;
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 1040px; margin: 0 auto; padding: 24px 18px 80px; }
+  header.top { background: #16202c; color: #fff; padding: 28px 18px; }
+  header.top div { max-width: 1040px; margin: 0 auto; }
+  header.top h1 { margin: 0 0 6px; font-size: 30px; }
+  header.top p { margin: 0; color: #c7d2df; max-width: 760px; }
+  nav.toc { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 14px 18px; margin: 20px 0; }
+  nav.toc ol { margin: 6px 0 0; padding-left: 22px; columns: 2; column-gap: 32px; }
+  nav.toc a { color: var(--blu); text-decoration: none; }
+  section { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 22px 24px; margin: 22px 0; }
+  h2 { margin: 0 0 12px; font-size: 23px; display: flex; gap: 10px; align-items: baseline; }
+  h2 .n { background: #16202c; color: #fff; border-radius: 8px; font-size: 15px; padding: 2px 9px; }
+  h3 { margin: 22px 0 8px; font-size: 18px; }
+  p, li { max-width: 78ch; }
+  code { font: 14px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; background: #eef2f7; padding: 1px 5px; border-radius: 4px; }
+  pre { background: #16202c; color: #e6edf5; padding: 14px 16px; border-radius: 10px; overflow-x: auto; font: 14px/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+  pre code { background: none; padding: 0; color: inherit; }
+  table { border-collapse: collapse; width: 100%; margin: 10px 0; font-size: 15px; }
+  th, td { border: 1px solid var(--line); padding: 7px 9px; text-align: left; vertical-align: top; }
+  th { background: #eef2f7; }
+  .tablewrap { overflow-x: auto; }
+  .warn { border-left: 6px solid var(--red); background: #fff1f1; padding: 12px 16px; border-radius: 8px; margin: 14px 0; }
+  .warn strong:first-child { color: var(--red); }
+  .note { border-left: 6px solid var(--blu); background: #eef5ff; padding: 12px 16px; border-radius: 8px; margin: 14px 0; }
+  .issue { border-left: 6px solid var(--org); background: #fff6e8; padding: 12px 16px; border-radius: 8px; margin: 14px 0; }
+  .confirm { display: inline-block; background: #fff1c2; color: #6b4e00; border: 1px solid #e3c25a; border-radius: 5px; font-size: 12px; font-weight: 700; padding: 0 6px; letter-spacing: .03em; }
+  .opt { display: inline-block; background: #e8eefc; color: #23408e; border-radius: 5px; font-size: 12px; font-weight: 700; padding: 0 6px; }
+  figure { margin: 16px 0 6px; }
+  figure svg { width: 100%; height: auto; display: block; background: #fff; border: 1px solid var(--line); border-radius: 10px; }
+  figcaption { color: var(--muted); font-size: 14px; margin-top: 6px; }
+  ol.steps { counter-reset: s; list-style: none; padding: 0; }
+  ol.steps > li { counter-increment: s; position: relative; padding: 8px 0 8px 44px; border-bottom: 1px dashed var(--line); max-width: none; }
+  ol.steps > li::before { content: counter(s); position: absolute; left: 0; top: 8px; width: 30px; height: 30px; border-radius: 50%; background: #16202c; color: #fff; font-weight: 700; display: grid; place-items: center; font-size: 15px; }
+  .legend { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 8px 18px; margin: 10px 0 4px; }
+  .legend div { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  .legend svg { flex: none; }
+  .check li { list-style: "☐  "; }
+  /* SVG wire classes: one colour code everywhere */
+  .w { fill: none; stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; }
+  .fac { stroke-dasharray: 9 7; }
+  .r { stroke: var(--red); } .k { stroke: var(--blk); } .o { stroke: var(--org); } .y { stroke: var(--yel); }
+  .b { stroke: var(--blu); } .g { stroke: var(--grn); } .p { stroke: var(--pur); }
+  .box { fill: #fff; stroke: #7d8b9c; stroke-width: 1.6; }
+  .board { fill: #f1f5fa; stroke: #4d5d70; stroke-width: 2; }
+  .addon { fill: #fbfbfb; stroke: #8a8a8a; stroke-width: 1.6; stroke-dasharray: 6 5; }
+  .cell { fill: #fff0ee; stroke: var(--red); stroke-width: 2; }
+  svg text { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; font-size: 13px; fill: #1b2430; }
+  svg .t { font-weight: 700; font-size: 14px; }
+  svg .s { font-size: 12px; fill: #4a5664; }
+  svg .pl { font: 600 12px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+  svg .plr { fill: #a51d1d; } svg .plk { fill: #1a1a1a; } svg .plo { fill: #a85f00; } svg .ply { fill: #7d5e00; }
+  svg .plb { fill: #13509c; } svg .plg { fill: #17663a; } svg .plp { fill: #5a1f8f; }
+  svg .dot { stroke: none; }
+  @media (max-width: 700px) { nav.toc ol { columns: 1; } section { padding: 18px 14px; } }
+  @media print {
+    body { background: #fff; } header.top { background: #fff; color: #000; } header.top p { color: #333; }
+    section, nav.toc { break-inside: avoid-page; border-color: #999; } figure { break-inside: avoid; }
+    pre { background: #f2f2f2; color: #000; }
+  }
+</style>
+</head>
+<body>
+<header class="top"><div>
+  <h1>Ridgeline reader: build guide</h1>
+  <p>The dirt bike handlebar glucose reader: a Heltec Vision Master E290 (ESP32-S3, 2.9 in e-paper) in a sealed printed case, reading the t:slim X2 over Bluetooth. Follow the sections in order.</p>
+</div></header>
+<main>
+
+<div class="warn"><strong>Read first.</strong> DIY and at your own risk. The reader is a glance display only: it cannot change therapy, and the pump and CGM alarms stay primary. Nothing on it is for dosing decisions.</div>
+
+<nav class="toc"><strong>Contents</strong>
+<ol>
+  <li><a href="#parts">Parts list</a></li>
+  <li><a href="#tools">Tools</a></li>
+  <li><a href="#colours">Wire colour code</a></li>
+  <li><a href="#overall">Overall wiring</a></li>
+  <li><a href="#power">Power, battery and charging</a></li>
+  <li><a href="#holdup">Hold-up supercap (optional)</a></li>
+  <li><a href="#display">Display</a></li>
+  <li><a href="#inputs">Button and battery sense</a></li>
+  <li><a href="#assembly">Assembly into the case</a></li>
+  <li><a href="#flash">Flash the firmware</a></li>
+  <li><a href="#firston">First power-on checks</a></li>
+  <li><a href="#trouble">Troubleshooting</a></li>
+  <li><a href="#issues">Known inconsistencies in the docs</a></li>
+</ol></nav>
+
+<div class="note"><strong>How to read this guide.</strong> Every pin, part and value comes from the repo: <code>firmware/dirtbike-reader/src/board.h</code>, <code>hardware/holdup/README.md</code>, <code>hardware/enclosure/README.md</code> and <code>firmware/dirtbike-reader/README.md</code>. Anything those files do not state is marked <span class="confirm">CONFIRM</span>: it is your choice, so check it on your parts before you build.</div>
+
+<!-- ============================================================ PARTS -->
+<section id="parts">
+<h2><span class="n">1</span> Parts list</h2>
+<h3>Electronics</h3>
+<div class="tablewrap"><table>
+<tr><th>Part</th><th>Exact part</th><th>Qty</th><th>Notes</th></tr>
+<tr><td>Main board</td><td>Heltec Vision Master E290, <b>no-LoRa</b> (HT-VME290). ESP32-S3R8, 16 MB flash, 2.9 in e-paper DEPG0290BNS800F6 (SSD1680)</td><td>1</td><td>Display, button, charger and battery socket are already on the board. Comes with a plug lead for its 1.25 mm 2-pin battery socket (Heltec: SH1.25-2P).</td></tr>
+<tr><td>Battery</td><td>PL103665 LiPo, 3.7 V, 3000 mAh, with protection circuit (10 x 36 x 68 mm)</td><td>1</td><td>Sold with a PH-2.0 plug that does <b>not</b> fit the board: re-terminate it (<a href="#power">section 5</a>).</td></tr>
+<tr><td>Charging port</td><td>IP67 USB-C panel jack, female panel to male FPC (0.1 m), D-hole 15.8 mm / 15 mm flat, tethered dust cap</td><td>1</td><td>Measure its nut and rear body before printing (enclosure README, "Measure before you print"). Whether it carries the USB data lines decides if you can flash through it <span class="confirm">CONFIRM</span>.</td></tr>
+<tr><td>USB-C cable</td><td>Data-capable USB-C cable</td><td>1</td><td>For flashing and charging.</td></tr>
+</table></div>
+
+<h3>Hold-up supercap add-on <span class="opt">OPTIONAL</span></h3>
+<p>Keeps the board alive a few seconds after the battery is lost so the screen shows <code>POWER LOST</code> instead of freezing on a calm-looking number. Parts from <code>hardware/holdup/README.md</code>:</p>
+<div class="tablewrap"><table>
+<tr><th>Ref</th><th>Part</th><th>Notes</th></tr>
+<tr><td>D2</td><td>Low-Vf Schottky, at least 1 A, SOD-123 or SOD-323 (e.g. PMEG2010, or a 1N5819WS like the board's D1)</td><td>Replaces Q1: anode on pad 3, cathode on pad 2, pad 1 (gate) left open.</td></tr>
+<tr><td>C1</td><td>Eaton PHV-5R4V305-R, 3 F, 5.4 V, about 80 mΩ ESR</td><td>Or PHV-5R4V155-R (1.5 F), or any 5.5 V two-cell module with balancing. Fit 1.5–3 F. Check its size against the case first (<a href="#issues">see issue 2</a>).</td></tr>
+<tr><td>U1</td><td>TI LM66100DCKR ideal diode, SC-70-6</td><td>Pins: 1 VIN, 2 GND, 3 CE, 4 N/C, 5 ST, 6 VOUT.</td></tr>
+<tr><td>R1</td><td>22 Ω, 0603 or 0805</td><td>Cap charge resistor.</td></tr>
+<tr><td>R2</td><td>10 kΩ</td><td>Bleed on VBAT (47 kΩ allowed only after the bench test).</td></tr>
+<tr><td>R3</td><td>1 kΩ</td><td>Q2 gate series resistor.</td></tr>
+<tr><td>Q2</td><td>2N7002, SOT-23</td><td>Battery-present sense.</td></tr>
+<tr><td>R4</td><td>100 kΩ</td><td>Pull-up to the always-on 3V3.</td></tr>
+<tr><td>Perfboard</td><td>Small piece</td><td>Size not given <span class="confirm">CONFIRM</span>.</td></tr>
+</table></div>
+
+<h3>Case and mounting (from <code>hardware/enclosure/README.md</code>)</h3>
+<div class="tablewrap"><table>
+<tr><th>Item</th><th>Qty</th><th>Notes</th></tr>
+<tr><td>Printed parts: <code>body.stl</code>, <code>lid.stl</code>, <code>mount_adapter.stl</code>, <code>amps_base.stl</code> (ASA or PETG, light colour); <code>button_boot_TPU.stl</code> (TPU 95A); <code>button_plunger.stl</code> (PETG); <code>pane_template.stl</code>; <code>visor.stl</code> x2 optional</td><td>1 each</td><td>In <code>hardware/enclosure/stl/</code>. Use <code>body_no_jack.stl</code> only if the jack has not arrived.</td></tr>
+<tr><td>Polycarbonate sheet 3 mm, UV-stabilised or hard-coated</td><td>45 x 85 mm</td><td>Cut with the template, corners R2.</td></tr>
+<tr><td>Matte anti-glare screen-protector film</td><td>a few 34 x 72 mm</td><td>Tear-off layer.</td></tr>
+<tr><td>Adhesive ePTFE vent, IP67+, OD up to 12 mm, for a 3 mm hole</td><td>1</td><td></td></tr>
+<tr><td>Silica-gel sachet, up to 15 x 21 x 6 mm</td><td>1 + spares</td><td>Replace at every service.</td></tr>
+<tr><td>Acrylic foam tape 0.8 mm (VHB type)</td><td>~300 mm</td><td>Pane and battery.</td></tr>
+<tr><td>Closed-cell EPDM sponge strip 30 x 3 mm</td><td>~340 mm</td><td>Gasket and board pads.</td></tr>
+<tr><td>M3 brass heat-set inserts, 4.0 mm hole x 5.7 mm</td><td>10</td><td>6 lid, 4 mount adapter.</td></tr>
+<tr><td>M3 x 14 socket head screws, stainless</td><td>6</td><td>Lid.</td></tr>
+<tr><td>M3 x 6 socket head screws, stainless</td><td>4</td><td>Mount adapter (M3 x 8 bottoms out).</td></tr>
+<tr><td>M5 x 30 bolt, M5 nyloc nut, 2 washers</td><td>1 set</td><td>Tilt pivot.</td></tr>
+<tr><td>AMPS screws to the perch, M5 or #8-32, with washers</td><td>4</td><td>Thread unconfirmed on the perch <span class="confirm">CONFIRM</span>.</td></tr>
+<tr><td>Rubber grommets for a 3/8 in hole, 1/16 in groove, ~14 mm flange, metal sleeve</td><td>4</td><td></td></tr>
+<tr><td>Lanyard: 1.5–2 mm stainless cable with crimp loops, or 3 mm cord, ~250 mm</td><td>1</td><td></td></tr>
+<tr><td>Hot glue or neutral-cure silicone; low-strength (purple) threadlocker; heat-shrink</td><td></td><td></td></tr>
+</table></div>
+<p><b>Wire:</b> the repo names no wire gauge. Keep the board's own battery lead for the battery; for the hold-up, use short, thick wires from VSYS and GND to C1 and U1 (holdup README) <span class="confirm">CONFIRM gauge</span>.</p>
+</section>
+
+<!-- ============================================================ TOOLS -->
+<section id="tools">
+<h2><span class="n">2</span> Tools</h2>
+<ul>
+  <li>3D printer (0.4 mm nozzle) that prints ASA or PETG, and TPU 95A for the button boot.</li>
+  <li>Soldering iron: fine tip for wire joints and the hold-up rework; also used at about 220 °C (PETG) or 245 °C (ASA) to press in the heat-set inserts.</li>
+  <li>Multimeter: battery polarity, VSYS and battery calibration.</li>
+  <li>Calipers: measure the board and jack before printing.</li>
+  <li>Wire cutters and strippers, heat-shrink and a heat source, hot glue gun.</li>
+  <li>Knife and straight edge or fine saw for the polycarbonate pane; isopropyl alcohol.</li>
+  <li>2.5 mm hex key for M3 socket heads <span class="confirm">CONFIRM</span>; M5 spanner for the pivot nut.</li>
+  <li>Computer with Python and PlatformIO (<a href="#flash">section 10</a>), and a data USB-C cable.</li>
+  <li>For the hold-up bench test: bench supply set to 3.5 V, a freezer, a hair dryer (optional).</li>
+  <li>OpenSCAD 2021.01 or later, only if you change the case parameters.</li>
+</ul>
+</section>
+
+<!-- ============================================================ COLOURS -->
+<section id="colours">
+<h2><span class="n">3</span> Wire colour code</h2>
+<p>Every diagram below uses the same colours. Use the same colours for real wires where you have a choice.</p>
+<div class="legend">
+  <div><svg width="54" height="12"><line x1="2" y1="6" x2="52" y2="6" class="w r"/></svg><span><b>Red</b>: battery + (VBAT)</span></div>
+  <div><svg width="54" height="12"><line x1="2" y1="6" x2="52" y2="6" class="w k"/></svg><span><b>Black</b>: ground (GND, −)</span></div>
+  <div><svg width="54" height="12"><line x1="2" y1="6" x2="52" y2="6" class="w o"/></svg><span><b>Orange</b>: USB 5 V and VSYS (system supply)</span></div>
+  <div><svg width="54" height="12"><line x1="2" y1="6" x2="52" y2="6" class="w y"/></svg><span><b>Yellow</b>: 3.3 V rails</span></div>
+  <div><svg width="54" height="12"><line x1="2" y1="6" x2="52" y2="6" class="w b"/></svg><span><b>Blue</b>: display signals</span></div>
+  <div><svg width="54" height="12"><line x1="2" y1="6" x2="52" y2="6" class="w g"/></svg><span><b>Green</b>: inputs (button, hold-up sense)</span></div>
+  <div><svg width="54" height="12"><line x1="2" y1="6" x2="52" y2="6" class="w p"/></svg><span><b>Purple</b>: battery measurement</span></div>
+  <div><svg width="54" height="12"><line x1="2" y1="6" x2="52" y2="6" class="w k fac"/></svg><span><b>Dashed</b>: already on the board, nothing to wire</span></div>
+  <div><svg width="54" height="12"><line x1="2" y1="6" x2="52" y2="6" class="w k"/></svg><span><b>Solid</b>: a wire or joint you make</span></div>
+</div>
+<h3>Board pins used (from <code>board.h</code>)</h3>
+<div class="tablewrap"><table>
+<tr><th>GPIO</th><th>Name in <code>board.h</code></th><th>Group</th><th>What</th></tr>
+<tr><td>1</td><td><code>PIN_EPD_MOSI</code></td><td style="color:var(--blu)">display</td><td>SPI data to the panel</td></tr>
+<tr><td>2</td><td><code>PIN_EPD_CLK</code></td><td style="color:var(--blu)">display</td><td>SPI clock</td></tr>
+<tr><td>3</td><td><code>PIN_EPD_CS</code></td><td style="color:var(--blu)">display</td><td>chip select</td></tr>
+<tr><td>4</td><td><code>PIN_EPD_DC</code></td><td style="color:var(--blu)">display</td><td>data / command</td></tr>
+<tr><td>5</td><td><code>PIN_EPD_RST</code></td><td style="color:var(--blu)">display</td><td>panel reset</td></tr>
+<tr><td>6</td><td><code>PIN_EPD_BUSY</code></td><td style="color:var(--blu)">display</td><td>panel busy (input)</td></tr>
+<tr><td>18</td><td><code>PIN_VEXT</code></td><td style="color:var(--blu)">display</td><td>peripheral power (Ve_3V3), active high</td></tr>
+<tr><td>21</td><td><code>PIN_BUTTON</code></td><td style="color:var(--grn)">input</td><td>user button, active low, internal pull-up</td></tr>
+<tr><td>17</td><td><code>PIN_HOLDUP_SENSE</code></td><td style="color:var(--grn)">input</td><td>hold-up battery sense, header P4 pin 35 (low = battery present)</td></tr>
+<tr><td>7</td><td><code>PIN_VBAT_ADC</code></td><td style="color:var(--pur)">battery</td><td>battery voltage, ADC1 channel 6</td></tr>
+<tr><td>46</td><td><code>PIN_ADC_CTRL</code></td><td style="color:var(--pur)">battery</td><td>high = divider enabled</td></tr>
+</table></div>
+<p class="s">The simulator build (<code>-DSIM</code>) moves MOSI/CLK/CS to GPIO 11/12/10. That is for Velxio only, never for the real board.</p>
+</section>
+
+<!-- ============================================================ OVERALL -->
+<section id="overall">
+<h2><span class="n">4</span> Overall wiring</h2>
+<p>The E290 has the display, button, charger and battery socket on the board. You make only two connections (battery, USB-C jack) plus the optional hold-up.</p>
+<figure>
+<svg viewBox="0 0 980 560" role="img" aria-label="Overall wiring: battery and USB-C jack to the E290 board, optional hold-up add-on">
+  <!-- board -->
+  <rect x="380" y="20" width="585" height="525" rx="14" class="board"/>
+  <text x="400" y="48" class="t">Heltec Vision Master E290 (HT-VME290, no-LoRa)</text>
+  <rect x="400" y="70" width="150" height="74" rx="8" class="box"/><text x="412" y="94" class="t">Socket JP1</text><text x="412" y="113" class="s">SH1.25-2P, 1.25 mm</text><text x="412" y="131" class="s">pin 1 = VBAT</text>
+  <rect x="590" y="70" width="170" height="74" rx="8" class="box"/><text x="602" y="94" class="t">Charger U6</text><text x="602" y="113" class="s">LGS4056H, power path</text><text x="602" y="131" class="s">Q1 + D1 → VSYS</text>
+  <rect x="800" y="70" width="150" height="74" rx="8" class="box"/><text x="812" y="94" class="t">LDOs U2, U3</text><text x="812" y="113" class="s">U2 → VDD_3V3</text><text x="812" y="131" class="s">U3 → Ve_3V3 (GPIO18)</text>
+  <rect x="400" y="200" width="150" height="60" rx="8" class="box"/><text x="412" y="225" class="t">USB-C socket</text><text x="412" y="244" class="s">5 V + USB data</text>
+  <rect x="600" y="210" width="160" height="240" rx="8" class="box"/><text x="614" y="236" class="t">ESP32-S3R8</text><text x="614" y="256" class="s">16 MB flash</text>
+  <rect x="810" y="210" width="140" height="140" rx="8" class="box"/><text x="822" y="236" class="t">E-paper 2.9 in</text><text x="822" y="256" class="s">SSD1680</text><text x="822" y="274" class="s">DEPG0290BNS800F6</text><text x="822" y="300" class="s">powered by Ve_3V3</text>
+  <rect x="400" y="300" width="150" height="55" rx="8" class="box"/><text x="412" y="324" class="t">User button</text><text x="412" y="342" class="s">on the board edge</text>
+  <rect x="400" y="385" width="150" height="62" rx="8" class="box"/><text x="412" y="408" class="t">Battery divider</text><text x="412" y="426" class="s">R13 390k / R15 100k</text><text x="412" y="440" class="s">from VBAT</text>
+  <rect x="400" y="475" width="150" height="55" rx="8" class="box"/><text x="412" y="499" class="t">Header P4</text><text x="412" y="517" class="s">pin 35 = GPIO17</text>
+  <!-- factory traces -->
+  <line x1="550" y1="100" x2="590" y2="100" class="w r fac"/>
+  <line x1="760" y1="107" x2="800" y2="107" class="w o fac"/><text x="764" y="99" class="pl plo">VSYS</text>
+  <polyline points="550,230 572,230 572,135 590,135" class="w o fac"/><text x="576" y="184" class="pl plo">5V</text>
+  <polyline points="850,144 850,178 680,178 680,210" class="w y fac"/><text x="690" y="172" class="pl ply">VDD_3V3</text>
+  <line x1="925" y1="144" x2="925" y2="210" class="w y fac"/><text x="878" y="196" class="pl ply">Ve_3V3</text>
+  <line x1="760" y1="280" x2="810" y2="280" class="w b fac"/><text x="764" y="272" class="pl plb">GPIO1–6</text>
+  <line x1="760" y1="318" x2="810" y2="318" class="w b fac"/><text x="764" y="310" class="pl plb">GPIO18</text>
+  <line x1="550" y1="328" x2="600" y2="328" class="w g fac"/><text x="556" y="320" class="pl plg">GPIO21</text>
+  <line x1="550" y1="405" x2="600" y2="405" class="w p fac"/><text x="556" y="398" class="pl plp">GPIO7</text>
+  <line x1="550" y1="432" x2="600" y2="432" class="w p fac"/><text x="554" y="425" class="pl plp">GPIO46</text>
+  <polyline points="550,502 680,502 680,450" class="w g fac"/><text x="560" y="495" class="pl plg">pin 35 → GPIO17</text>
+  <!-- battery -->
+  <rect x="20" y="55" width="190" height="100" rx="10" class="cell"/><text x="34" y="80" class="t">LiPo PL103665</text><text x="34" y="100" class="s">3.7 V 3000 mAh</text><text x="34" y="118" class="s">with protection circuit</text><text x="34" y="140" class="s">(case floor, foam tape)</text>
+  <line x1="210" y1="90" x2="400" y2="90" class="w r"/><line x1="210" y1="125" x2="400" y2="125" class="w k"/>
+  <text x="216" y="108" class="pl plr">cell +</text><text x="216" y="143" class="pl plk">cell −</text>
+  <text x="372" y="82" class="pl plr" text-anchor="end">JP1 pin 1 VBAT</text><text x="372" y="117" class="pl plk" text-anchor="end">JP1 GND</text>
+  <text x="300" y="165" class="s" text-anchor="middle">re-terminated onto the</text><text x="300" y="180" class="s" text-anchor="middle">SH1.25 lead (section 5)</text>
+  <!-- usb jack -->
+  <rect x="20" y="200" width="190" height="66" rx="10" class="box"/><text x="34" y="225" class="t">IP67 USB-C panel jack</text><text x="34" y="245" class="s">in the case end wall</text>
+  <line x1="210" y1="232" x2="400" y2="232" class="w o"/>
+  <text x="216" y="252" class="pl plo">jack FPC plug</text><text x="372" y="224" class="pl plo" text-anchor="end">USB-C socket</text>
+  <!-- holdup -->
+  <rect x="20" y="320" width="190" height="215" rx="10" class="addon"/>
+  <text x="34" y="345" class="t">Hold-up add-on</text><text x="34" y="363" class="s">optional, section 6</text>
+  <text x="34" y="381" class="s">D2, C1, U1, Q2, R1–R4</text>
+  <line x1="210" y1="400" x2="390" y2="400" class="w o"/><text x="216" y="416" class="pl plo">U1 VOUT, R1</text><text x="374" y="392" class="pl plo" text-anchor="end">VSYS Q1 pad 2</text>
+  <line x1="210" y1="436" x2="390" y2="436" class="w r"/><text x="216" y="452" class="pl plr">D2 anode, R2, R3</text><text x="374" y="428" class="pl plr" text-anchor="end">VBAT Q1 pad 3</text>
+  <line x1="210" y1="472" x2="390" y2="472" class="w k"/><text x="374" y="464" class="pl plk" text-anchor="end">GND</text><text x="216" y="488" class="pl plk">C1 −, Q2 S, U1</text>
+  <line x1="210" y1="508" x2="400" y2="508" class="w g"/><text x="216" y="524" class="pl plg">Q2 drain</text><text x="374" y="500" class="pl plg" text-anchor="end">P4 pin 35</text>
+</svg>
+<figcaption>Overall. Solid = you wire it. Dashed = already on the board. The hold-up's 3V3 pull-up (R4) is in diagram 6.</figcaption>
+</figure>
+</section>
+
+<!-- ============================================================ POWER -->
+<section id="power">
+<h2><span class="n">5</span> Power, battery and charging</h2>
+<div class="warn"><strong>LiPo safety.</strong>
+<ul>
+  <li><b>Check polarity with a meter</b> against the board's + / − marks before the first connection. A swapped pair can destroy the board.</li>
+  <li>Cut and solder <b>one lead at a time</b> so the cut ends can never touch. Never short the cell.</li>
+  <li><b>Stagger the two joints</b> by about 10 mm, heat-shrink each, then a sleeve over both.</li>
+  <li>Do not bend, dent or puncture the pouch. Keep the iron off the cell body.</li>
+  <li><b>Charge only above 0 °C</b>: the board's charger cannot sense the cell temperature.</li>
+  <li>Disconnect the battery for storage longer than a few weeks (the hold-up bleed drains it).</li>
+</ul></div>
+<figure>
+<svg viewBox="0 0 980 480" role="img" aria-label="Battery lead re-termination and the on-board power path">
+  <text x="20" y="30" class="t">A. Re-terminate the battery lead (you do this)</text>
+  <rect x="20" y="50" width="160" height="90" rx="10" class="cell"/><text x="34" y="78" class="t">PL103665</text><text x="34" y="97" class="s">LiPo 3.7 V</text><text x="34" y="115" class="s">3000 mAh</text>
+  <line x1="180" y1="75" x2="356" y2="75" class="w r"/><line x1="180" y1="115" x2="396" y2="115" class="w k"/>
+  <text x="188" y="66" class="pl plr">cell +</text><text x="188" y="134" class="pl plk">cell −</text>
+  <text x="262" y="99" class="s" text-anchor="middle">✂ PH-2.0 plug cut off</text>
+  <rect x="340" y="64" width="34" height="22" rx="4" fill="none" stroke="#555" stroke-width="1.5"/><circle cx="357" cy="75" r="6" class="dot" fill="#d62828"/>
+  <rect x="380" y="104" width="34" height="22" rx="4" fill="none" stroke="#555" stroke-width="1.5"/><circle cx="397" cy="115" r="6" class="dot" fill="#1a1a1a"/>
+  <text x="357" y="54" class="s" text-anchor="middle">joint + heat-shrink</text><text x="397" y="148" class="s" text-anchor="middle">joint − (~10 mm along)</text>
+  <line x1="357" y1="75" x2="600" y2="75" class="w r"/><line x1="397" y1="115" x2="600" y2="115" class="w k"/>
+  <text x="500" y="99" class="s" text-anchor="middle">board's own SH1.25 plug lead</text>
+  <rect x="600" y="55" width="100" height="80" rx="8" class="box"/><text x="612" y="88" class="t">SH1.25-2P</text><text x="612" y="107" class="s">plug</text>
+  <line x1="700" y1="75" x2="760" y2="75" class="w r"/><line x1="700" y1="115" x2="760" y2="115" class="w k"/>
+  <rect x="760" y="50" width="200" height="90" rx="8" class="board"/><text x="772" y="76" class="t">Board socket JP1</text>
+  <text x="772" y="98" class="pl plr">pin 1  VBAT (+)</text><text x="772" y="122" class="pl plk">other  GND (−)</text>
+  <text x="20" y="172" class="s">Wire: keep the gauge of the board's lead (the repo names none: <tspan font-weight="700" fill="#6b4e00">CONFIRM</tspan>).</text><text x="20" y="190" class="s">Lock the plug with hot glue or silicone after plugging in. Strain-relieve the lead in the floor clip with a 10–15 mm slack loop.</text>
+
+  <text x="20" y="220" class="t">B. On-board power path (already on the board, schematic V0.3.1)</text>
+  <text x="20" y="262" class="pl plr">JP1 VBAT</text>
+  <line x1="95" y1="258" x2="320" y2="258" class="w r fac"/>
+  <rect x="320" y="232" width="130" height="52" rx="8" class="box"/><text x="332" y="254" class="t">Q1 AO3401</text><text x="332" y="272" class="s">P-FET, pad 3 → 2</text>
+  <text x="320" y="302" class="s">gate pad 1 = VDD_5V, R9 100k</text>
+  <text x="300" y="250" class="pl plr" text-anchor="end">pad 3</text><text x="456" y="250" class="pl plo">pad 2</text>
+  <line x1="450" y1="258" x2="590" y2="258" class="w o fac"/><circle cx="590" cy="258" r="6" fill="#ef8a00" class="dot"/><text x="560" y="250" class="pl plo">VSYS</text>
+  <polyline points="590,258 620,258 620,238 660,238" class="w o fac"/><polyline points="620,258 620,308 660,308" class="w o fac"/>
+  <rect x="660" y="218" width="130" height="40" rx="8" class="box"/><text x="672" y="243" class="t">U2 LDO</text>
+  <rect x="660" y="288" width="130" height="40" rx="8" class="box"/><text x="672" y="313" class="t">U3 LDO</text>
+  <line x1="790" y1="238" x2="826" y2="238" class="w y fac"/><text x="832" y="235" class="pl ply">VDD_3V3</text><text x="832" y="251" class="s">ESP32-S3, panel</text>
+  <line x1="790" y1="308" x2="826" y2="308" class="w y fac"/><text x="832" y="305" class="pl ply">Ve_3V3</text><text x="832" y="321" class="s">e-paper (on: GPIO18)</text>
+  <text x="20" y="402" class="pl plo">USB 5 V</text>
+  <line x1="88" y1="398" x2="320" y2="398" class="w o fac"/>
+  <rect x="320" y="374" width="130" height="48" rx="8" class="box"/><text x="332" y="396" class="t">D1</text><text x="332" y="413" class="s">1N5819WS</text>
+  <polyline points="450,398 590,398 590,258" class="w o fac"/>
+  <rect x="150" y="310" width="130" height="44" rx="8" class="box"/><text x="160" y="330" class="t">U6 LGS4056H</text><text x="160" y="346" class="s">charger</text>
+  <line x1="190" y1="258" x2="190" y2="310" class="w r fac"/><text x="196" y="296" class="pl plr">BAT</text>
+  <line x1="240" y1="398" x2="240" y2="354" class="w o fac"/><text x="246" y="380" class="pl plo">USB in</text>
+  <line x1="120" y1="258" x2="120" y2="450" class="w r fac"/><text x="128" y="460" class="s">→ R13/R15 divider → GPIO7 (section 8)</text>
+  <text x="620" y="380" class="s">USB in: VSYS ≈ 4.7 V from D1, Q1 off.</text>
+  <text x="620" y="398" class="s">USB out: Q1 on, battery feeds VSYS.</text>
+  <text x="620" y="416" class="s">Charging is on VBAT, from USB.</text>
+</svg>
+<figcaption>Power. Top: the only battery wiring you do. Bottom: how the board powers itself, for reference and fault-finding.</figcaption>
+</figure>
+<p><b>The soldered option</b> (enclosure README): solder the leads straight to the board's battery pads if your board exposes them <span class="confirm">CONFIRM on the silkscreen and with a meter</span>. Keep the clip for strain relief.</p>
+</section>
+
+<!-- ============================================================ HOLD-UP -->
+<section id="holdup">
+<h2><span class="n">6</span> Hold-up supercap <span class="opt">OPTIONAL</span></h2>
+<p>A rework of the board (holdup README). Check every reference designator on your own board before cutting anything. Skip this section if you do not fit it, and leave <b>Hold-up supercap: fitted</b> unticked on the setup page.</p>
+<div class="warn"><strong>Battery out first.</strong> Unplug the LiPo and USB before any rework. A supercap stores energy too: discharge C1 through a resistor before touching its leads, and never short it.</div>
+<figure>
+<svg viewBox="0 0 980 470" role="img" aria-label="Hold-up wiring: D2 replaces Q1, C1 via R1 and U1 on VSYS, Q2 sense to GPIO17">
+  <text x="20" y="30" class="t">Battery side</text><text x="960" y="30" class="t" text-anchor="end">System side</text>
+  <!-- VBAT rail -->
+  <text x="20" y="96" class="pl plr">JP1 pin 1 VBAT</text>
+  <line x1="20" y1="104" x2="340" y2="104" class="w r"/>
+  <!-- D2 -->
+  <polygon points="340,86 340,122 372,104" fill="#fff" stroke="#1b2430" stroke-width="2"/><line x1="374" y1="84" x2="374" y2="124" stroke="#1b2430" stroke-width="3"/>
+  <text x="356" y="58" class="t" text-anchor="middle">D2 Schottky ≥ 1 A</text>
+  <text x="334" y="90" class="pl plr" text-anchor="end">anode → Q1 pad 3</text><text x="382" y="90" class="pl plo">cathode → Q1 pad 2</text>
+  <text x="356" y="134" class="s" text-anchor="middle">Q1 removed; pad 1 (gate) open</text>
+  <line x1="374" y1="104" x2="940" y2="104" class="w o"/>
+  <text x="525" y="126" class="pl plo">VSYS (Q1 pad 2) → U2, U3 as before</text>
+  <!-- R2 bleed -->
+  <circle cx="90" cy="104" r="5" fill="#d62828" class="dot"/>
+  <line x1="90" y1="104" x2="90" y2="180" class="w r"/>
+  <rect x="74" y="180" width="32" height="60" rx="4" class="box"/><text x="114" y="206" class="t">R2</text><text x="114" y="224" class="s">10 kΩ bleed</text>
+  <line x1="90" y1="240" x2="90" y2="300" class="w k"/>
+  <line x1="74" y1="300" x2="106" y2="300" stroke="#1a1a1a" stroke-width="3"/><line x1="80" y1="307" x2="100" y2="307" stroke="#1a1a1a" stroke-width="3"/><line x1="86" y1="314" x2="94" y2="314" stroke="#1a1a1a" stroke-width="3"/><text x="90" y="334" class="pl plk" text-anchor="middle">GND</text>
+  <!-- R3 to Q2 -->
+  <circle cx="230" cy="104" r="5" fill="#d62828" class="dot"/>
+  <line x1="230" y1="104" x2="230" y2="180" class="w r"/>
+  <rect x="214" y="180" width="32" height="50" rx="4" class="box"/><text x="254" y="204" class="t">R3</text><text x="254" y="222" class="s">1 kΩ</text>
+  <line x1="230" y1="230" x2="230" y2="290" class="w r"/>
+  <rect x="200" y="290" width="130" height="80" rx="8" class="box"/><text x="214" y="322" class="t">Q2 2N7002</text>
+  <text x="214" y="304" class="pl plr">G</text><text x="318" y="364" class="pl plg" text-anchor="end">D</text><text x="214" y="362" class="pl plk">S</text>
+  <line x1="230" y1="370" x2="230" y2="420" class="w k"/><line x1="214" y1="420" x2="246" y2="420" stroke="#1a1a1a" stroke-width="3"/><line x1="220" y1="427" x2="240" y2="427" stroke="#1a1a1a" stroke-width="3"/><line x1="226" y1="434" x2="234" y2="434" stroke="#1a1a1a" stroke-width="3"/><text x="252" y="430" class="pl plk">GND</text>
+  <!-- drain -->
+  <line x1="330" y1="360" x2="610" y2="360" class="w g"/><circle cx="390" cy="360" r="5" fill="#23914a" class="dot"/>
+  <text x="400" y="378" class="pl plg">Q2 drain</text><text x="610" y="352" class="pl plg" text-anchor="end">GPIO17 · P4 pin 35</text>
+  <line x1="390" y1="360" x2="390" y2="280" class="w g"/>
+  <rect x="374" y="220" width="32" height="60" rx="4" class="box"/><text x="414" y="246" class="t">R4</text><text x="414" y="264" class="s">100 kΩ</text>
+  <line x1="390" y1="220" x2="390" y2="190" class="w y"/><text x="400" y="186" class="pl ply">3V3 (always-on VDD_3V3,</text><text x="400" y="202" class="pl ply">header 3V3 pin: CONFIRM pin no.)</text>
+  <text x="336" y="402" class="s">battery present: Q2 on, GPIO17 low</text><text x="336" y="418" class="s">battery gone: R2 pulls VBAT to 0 V, Q2 off, GPIO17 high</text>
+  <!-- cap side -->
+  <circle cx="720" cy="104" r="5" fill="#ef8a00" class="dot"/><circle cx="905" cy="104" r="5" fill="#ef8a00" class="dot"/>
+  <line x1="720" y1="104" x2="720" y2="150" class="w o"/>
+  <rect x="704" y="150" width="32" height="50" rx="4" class="box"/><text x="744" y="172" class="t">R1</text><text x="744" y="190" class="s">22 Ω</text>
+  <line x1="720" y1="200" x2="720" y2="268" class="w o"/><circle cx="720" cy="248" r="5" fill="#ef8a00" class="dot"/>
+  <line x1="700" y1="268" x2="740" y2="268" stroke="#1b2430" stroke-width="3"/><path d="M700 282 Q720 272 740 282" fill="none" stroke="#1b2430" stroke-width="3"/>
+  <text x="662" y="262" class="pl plo" text-anchor="end">C1 +</text><text x="662" y="296" class="pl plk" text-anchor="end">C1 −</text>
+  <text x="700" y="320" class="t" text-anchor="end">C1 3 F 5.4 V</text><text x="700" y="338" class="s" text-anchor="end">(1.5–3 F) supercap</text>
+  <line x1="720" y1="280" x2="720" y2="420" class="w k"/><line x1="704" y1="420" x2="736" y2="420" stroke="#1a1a1a" stroke-width="3"/><line x1="710" y1="427" x2="730" y2="427" stroke="#1a1a1a" stroke-width="3"/><line x1="716" y1="434" x2="724" y2="434" stroke="#1a1a1a" stroke-width="3"/>
+  <line x1="720" y1="248" x2="800" y2="248" class="w o"/>
+  <rect x="800" y="160" width="165" height="150" rx="8" class="box"/><text x="898" y="178" class="pl plo" text-anchor="end">6 VOUT</text><text x="812" y="204" class="t">U1 LM66100</text><text x="812" y="222" class="s">ideal diode, SC-70-6</text>
+  <text x="808" y="253" class="pl plo">1 VIN</text>
+  <text x="812" y="274" class="s">3 CE tied to 6 VOUT</text><text x="812" y="292" class="s">5 ST and 2 GND to GND</text>
+  <line x1="905" y1="104" x2="905" y2="160" class="w o"/>
+  <line x1="875" y1="310" x2="875" y2="420" class="w k"/><line x1="859" y1="420" x2="891" y2="420" stroke="#1a1a1a" stroke-width="3"/><line x1="865" y1="427" x2="885" y2="427" stroke="#1a1a1a" stroke-width="3"/><line x1="871" y1="434" x2="879" y2="434" stroke="#1a1a1a" stroke-width="3"/><text x="895" y="430" class="pl plk">GND</text>
+  <text x="20" y="460" class="s">Short, thick wires from VSYS (Q1 pad 2) and GND to C1 and U1: the hold-up current flows there. Gauge: CONFIRM.</text>
+</svg>
+<figcaption>Hold-up. Build it on a small piece of perfboard. All wiring here is new (solid).</figcaption>
+</figure>
+<h3>Steps</h3>
+<ol class="steps">
+  <li>Battery and USB unplugged. Find Q1 (AO3401, SOT-23) next to the battery socket on your board and confirm pad 3 = battery side, pad 2 = VSYS with a meter.</li>
+  <li>Remove Q1. Fit D2 across pads 3 (anode) and 2 (cathode). Leave pad 1 open.</li>
+  <li>On perfboard: C1, R1, U1 (CE to VOUT, ST and GND to GND), Q2 with R3 on its gate, R4 on its drain, R2.</li>
+  <li>Wire, following the diagram: <span style="color:var(--org)">VSYS</span> from Q1 pad 2 to R1 and U1 VOUT; <span style="color:var(--red)">VBAT</span> from Q1 pad 3 (or JP1 pin 1) to R2 and R3; <span style="color:var(--blk)">GND</span>; <span style="color:var(--yel)">3V3</span> from a header 3V3 pin to R4; <span style="color:var(--grn)">Q2 drain</span> to header P4 pin 35 (GPIO17).</li>
+  <li>Bench test before closing the case (holdup README "Bench test"), then tick <b>fitted</b> on the setup page (<a href="#firston">section 11</a>).</li>
+</ol>
+<p>Another free pin works if GPIO17 is taken: GPIO40, 41, 42, 47, 48 on P4 (41 and 42 are JTAG). Pick an RTC-capable pin (GPIO0–21) and change <code>PIN_HOLDUP_SENSE</code> in <code>board.h</code>.</p>
+</section>
+
+<!-- ============================================================ DISPLAY -->
+<section id="display">
+<h2><span class="n">7</span> Display</h2>
+<p>The e-paper is wired on the board at the factory. Nothing to solder. This diagram is for checking and fault-finding.</p>
+<figure>
+<svg viewBox="0 0 980 400" role="img" aria-label="Display wiring: ESP32-S3 GPIO 1 to 6 and 18 to the SSD1680 panel">
+  <rect x="40" y="30" width="230" height="340" rx="10" class="board"/><text x="56" y="58" class="t">ESP32-S3</text>
+  <rect x="700" y="30" width="250" height="340" rx="10" class="board"/><text x="716" y="58" class="t">E-paper panel</text><text x="716" y="76" class="s">DEPG0290BNS800F6, SSD1680</text>
+  <g>
+    <line x1="270" y1="100" x2="700" y2="100" class="w b fac"/><text x="262" y="105" class="pl plb" text-anchor="end">GPIO1 MOSI</text><text x="710" y="105" class="pl plb">SDI (data in)</text>
+    <line x1="270" y1="140" x2="700" y2="140" class="w b fac"/><text x="262" y="145" class="pl plb" text-anchor="end">GPIO2 CLK</text><text x="710" y="145" class="pl plb">SCK</text>
+    <line x1="270" y1="180" x2="700" y2="180" class="w b fac"/><text x="262" y="185" class="pl plb" text-anchor="end">GPIO3 CS</text><text x="710" y="185" class="pl plb">CS</text>
+    <line x1="270" y1="220" x2="700" y2="220" class="w b fac"/><text x="262" y="225" class="pl plb" text-anchor="end">GPIO4 DC</text><text x="710" y="225" class="pl plb">D/C</text>
+    <line x1="270" y1="260" x2="700" y2="260" class="w b fac"/><text x="262" y="265" class="pl plb" text-anchor="end">GPIO5 RST</text><text x="710" y="265" class="pl plb">RST</text>
+    <line x1="270" y1="300" x2="700" y2="300" class="w b fac"/><text x="262" y="305" class="pl plb" text-anchor="end">GPIO6 BUSY</text><text x="710" y="305" class="pl plb">BUSY (out)</text>
+    <polygon points="300,293 286,300 300,307" fill="#1c6dd0"/>
+  </g>
+  <line x1="270" y1="345" x2="440" y2="345" class="w b fac"/><text x="262" y="350" class="pl plb" text-anchor="end">GPIO18 VEXT</text>
+  <rect x="440" y="325" width="120" height="40" rx="8" class="box"/><text x="452" y="350" class="t">U3 LDO</text>
+  <line x1="560" y1="345" x2="700" y2="345" class="w y fac"/><text x="568" y="338" class="pl ply">Ve_3V3</text><text x="710" y="350" class="pl ply">VCC</text>
+  <text x="485" y="86" class="s" text-anchor="middle">SPI: data and clock out to the panel; BUSY comes back</text>
+  <text x="300" y="390" class="s">VEXT high powers the panel; the firmware drops it between refreshes (the image stays).</text>
+</svg>
+<figcaption>Display. All dashed: factory wiring. Real-board pins only; the simulator uses 11/12/10 for MOSI/CLK/CS.</figcaption>
+</figure>
+</section>
+
+<!-- ============================================================ INPUTS -->
+<section id="inputs">
+<h2><span class="n">8</span> Button and battery sense</h2>
+<p>Both are on the board. The only build work is the printed button boot and plunger, so a gloved press reaches the board's user button through the sealed case.</p>
+<figure>
+<svg viewBox="0 0 980 400" role="img" aria-label="User button on GPIO21 and battery divider on GPIO7 gated by GPIO46">
+  <rect x="30" y="30" width="190" height="340" rx="10" class="board"/><text x="46" y="58" class="t">ESP32-S3</text>
+  <!-- button -->
+  <line x1="220" y1="110" x2="330" y2="110" class="w g fac"/><text x="212" y="115" class="pl plg" text-anchor="end">GPIO21</text>
+  <circle cx="335" cy="110" r="5" fill="#1b2430"/><circle cx="395" cy="110" r="5" fill="#1b2430"/>
+  <line x1="333" y1="90" x2="397" y2="90" stroke="#1b2430" stroke-width="3"/><line x1="365" y1="90" x2="365" y2="72" stroke="#1b2430" stroke-width="3"/>
+  <text x="365" y="62" class="t" text-anchor="middle">user button</text><text x="365" y="134" class="s" text-anchor="middle">(next to RST and BOOT)</text>
+  <line x1="400" y1="110" x2="460" y2="110" class="w k fac"/><line x1="460" y1="110" x2="460" y2="140" class="w k fac"/>
+  <line x1="444" y1="140" x2="476" y2="140" stroke="#1a1a1a" stroke-width="3"/><line x1="450" y1="147" x2="470" y2="147" stroke="#1a1a1a" stroke-width="3"/><line x1="456" y1="154" x2="464" y2="154" stroke="#1a1a1a" stroke-width="3"/><text x="482" y="150" class="pl plk">GND</text>
+  <text x="230" y="185" class="s">internal pull-up: released = high, pressed = low</text>
+  <rect x="545" y="50" width="420" height="110" rx="10" class="box"/>
+  <text x="576" y="76" class="t">Through the case wall</text>
+  <text x="576" y="98" class="s">TPU boot (button_boot_TPU.stl), outside, silicone under flange</text>
+  <text x="576" y="118" class="s">→ PETG plunger (button_plunger.stl), inside</text>
+  <text x="576" y="138" class="s">→ paddle on the board's GPIO21 user button</text>
+  <!-- battery sense -->
+  <text x="960" y="230" class="pl plr" text-anchor="end">VBAT (JP1 pin 1)</text>
+  <line x1="820" y1="240" x2="625" y2="240" class="w r fac"/>
+  <rect x="530" y="224" width="95" height="32" rx="4" class="box"/><text x="577" y="245" class="t" text-anchor="middle">R13 390k</text>
+  <line x1="530" y1="240" x2="420" y2="240" class="w p fac"/><circle cx="420" cy="240" r="5" fill="#7b2cbf" class="dot"/>
+  <line x1="420" y1="240" x2="220" y2="240" class="w p fac"/><text x="212" y="245" class="pl plp" text-anchor="end">GPIO7</text><text x="236" y="232" class="pl plp">VBAT_Read (ADC1 ch 6)</text>
+  <line x1="420" y1="240" x2="420" y2="270" class="w p fac"/>
+  <rect x="404" y="270" width="32" height="44" rx="4" class="box"/><text x="444" y="296" class="t">R15 100k</text>
+  <line x1="420" y1="314" x2="420" y2="330" class="w p fac"/>
+  <rect x="370" y="330" width="100" height="30" rx="6" class="box"/><text x="420" y="350" class="s" text-anchor="middle">divider gate</text>
+  <line x1="470" y1="345" x2="520" y2="345" class="w k fac"/><text x="526" y="350" class="pl plk">GND</text>
+  <polyline points="220,320 300,320 300,345 370,345" class="w p fac"/><text x="212" y="325" class="pl plp" text-anchor="end">GPIO46</text><text x="236" y="312" class="pl plp">ADC_CTRL</text>
+  <text x="560" y="300" class="s">GPIO46 high = divider on. The firmware turns it on,</text>
+  <text x="560" y="318" class="s">waits 1 ms, takes 16 samples, turns it off.</text>
+  <text x="560" y="336" class="s">Nominal scale 4.9 (4.900); calibrate on the setup page.</text>
+  <text x="560" y="354" class="s">Gate drawn simplified: the switch is on the board.</text>
+</svg>
+<figcaption>Button and battery sense. All factory wiring. The hold-up sense on GPIO17 is in diagram 6.</figcaption>
+</figure>
+</section>
+
+<!-- ============================================================ ASSEMBLY -->
+<section id="assembly">
+<h2><span class="n">9</span> Assembly into the case</h2>
+<div class="note"><strong>Before you print:</strong> measure the board and jack with calipers and set the parameters in <code>hardware/enclosure/enclosure.scad</code> (table "Measure before you print" in the enclosure README), then run <code>render.sh</code> and <code>check.sh</code>. Print the pane template first to check the fit. Print settings: 0.4 mm nozzle, 0.2 mm layers, 4 perimeters, 5 top/bottom layers, 40 % gyroid, no supports.</div>
+<div class="note"><strong>Flash and test before closing the lid.</strong> Do <a href="#flash">section 10</a> and <a href="#firston">section 11</a> on the bench with the lid off, after step 8. The jack may not carry USB data, and the lid is meant to open only for service.</div>
+<ol class="steps">
+  <li><b>Inserts.</b> Iron at about 220 °C (PETG) or 245 °C (ASA): press 6 M3 inserts into the body rim and 4 into the bosses under the floor. Square and flush.</li>
+  <li><b>USB-C jack.</b> From outside through the D-hole, sealing washer or O-ring on the outer face, dust-cap tether ring under the flange, nut tightened inside the counterbore. Route the <span style="color:var(--org)">FPC lead</span> along the end wall to the board end.</li>
+  <li><b>Vent.</b> Clean the outside of the bottom long wall around the 3 mm hole with isopropyl alcohol. Centre the vent over the hole and press 10 s.</li>
+  <li><b>Pane.</b> Cut the polycarbonate with the template. Foam tape around the window on the lip inside the lid's pocket, outside the window; press the pane in from inside. Optional silicone bead around its edge. Stick the two 3.3 x 2 mm EPDM pads on the pane's inner face at the USB end (1.2 mm from the short edge, 8.6 mm from each long edge).</li>
+  <li><b>Anti-glare film.</b> 33 x 71 mm, rounded corners, on the pane's outer face through the window.</li>
+  <li><b>Gasket.</b> 3 mm EPDM strip into the lid groove, not stretched, glued in. Butt-join the ends with CA on a long side.</li>
+  <li><b>Battery.</b> <span style="color:var(--red)">Polarity checked</span> (section 5). Foam-tape the cell to the floor between the fences, against the FPC-end pillars, lead toward the USB end. Press the twisted lead into the floor clip with a 10–15 mm slack loop.</li>
+  <li><b>Board.</b> EPDM pad on each pillar top. Plug the <span style="color:var(--red)">battery lead</span> into JP1 and the <span style="color:var(--org)">jack's FPC plug</span> into the board's USB-C socket. Lower the board face up so the pegs go through the four mounting slots. Lock the battery plug with hot glue or silicone. Hold the display ribbon down with hot glue or Kapton.<br><b>Now flash and test (sections 10 and 11).</b></li>
+  <li><b>Hold-up</b> <span class="opt">OPTIONAL</span>. Fit the perfboard, keeping it clear of the antenna zone (top edge, USB end). See <a href="#issues">issue 2</a> on space.</li>
+  <li><b>Desiccant.</b> Sachet into the pocket in the USB-end corner on the antenna side.</li>
+  <li><b>Button.</b> Plunger into the square hole from inside, paddle toward the user button. TPU boot in the outside counterbore with a ring of silicone under its flange.</li>
+  <li><b>Lid.</b> <code>USB END</code> mark at the jack end. Six M3 x 14 screws, a small drop of purple threadlocker on the tips only (keep it off the plastic and pane). Tighten in a cross pattern until the lid lands on the rim. Do not overtighten.</li>
+  <li><b>Mount.</b> Adapter under the body with four M3 x 6. Grommets into the AMPS base, base to the perch, adapter tongue between the ears on the M5 bolt, set the tilt (15° steps), tighten the nyloc. Paint-mark the nut and the ear.</li>
+  <li><b>Lanyard</b> through the adapter lug and round the handlebar, with slack for the tilt.</li>
+  <li><b>Visor</b> <span class="opt">OPTIONAL</span>. Clip segments onto the top long edge between screw lobes.</li>
+</ol>
+</section>
+
+<!-- ============================================================ FLASH -->
+<section id="flash">
+<h2><span class="n">10</span> Flash the firmware</h2>
+<p>Toolchain: PlatformIO, <code>platform = espressif32@6.12.0</code> (ESP-IDF 5.5.0, mbedTLS 3.6.3). ESP-IDF 6 does not work. Connect the board to the computer with a data USB-C cable.</p>
+<pre><code>pip install platformio            # once
+cd firmware/dirtbike-reader
+pio run                           # build (env e290, the real board)
+pio run -t upload                 # flash over USB-C
+pio device monitor                # logs, 115200 baud</code></pre>
+<p>Plain ESP-IDF also works: <code>idf.py set-target esp32s3 &amp;&amp; idf.py build</code>.</p>
+<ul>
+  <li>Use the default <code>e290</code> environment. <code>e290-sim</code> is for the Velxio simulator only (different display pins, no Bluetooth).</li>
+  <li>After changing <code>sdkconfig.defaults</code>, delete <code>sdkconfig.e290</code> so the change takes effect.</li>
+  <li>Through the closed case only if the panel jack carries the USB data lines <span class="confirm">CONFIRM</span>. Otherwise open the lid and plug in directly.</li>
+</ul>
+</section>
+
+<!-- ============================================================ FIRST POWER-ON -->
+<section id="firston">
+<h2><span class="n">11</span> First power-on checks</h2>
+<p>Hardware first, before the pump (firmware README bench checklist). Keep the monitor open to read the log.</p>
+<ul class="check">
+  <li><b>Boot:</b> <code>NO DATA</code> within about 2 s of power-on, image the right way up (else set <code>EPD_FLIP</code> in <code>src/epd.c</code>). With no pairing it then shows <code>SETUP WIFI</code>, the <code>DIRTBIKE-xxxx</code> network and a password.</li>
+  <li><b>Charging:</b> plug in USB: the battery charges (charger LED, rising voltage).</li>
+  <li><b>Button:</b> GPIO21 reads low when pressed.</li>
+  <li><b>Battery calibration:</b> setup page → measure the battery at the board's connector with a meter → type the mV → Calibrate. Measure again and compare. A scale outside 4.0–6.0 is refused (wrong reading or wiring fault).</li>
+  <li><b>Off:</b> one 3 s hold shows <code>HOLD AGAIN = OFF</code> (clears after 10 s); a second hold within 10 s shows <code>OFF</code> and sleeps after release. A press wakes it.</li>
+  <li><b>Hold-up</b> <span class="opt">if fitted</span>: setup page → <b>Hold-up supercap</b> → "Battery side" reads <b>present</b> → tick <b>fitted</b> → Save. In ride mode, pull the battery: <code>NO DATA</code>, <code>POWER LOST</code> must draw fully. Repeat 10 times; full test in the holdup README.</li>
+  <li><b>Pairing:</b> join <code>DIRTBIKE-xxxx</code> on the phone (setup page at <code>http://192.168.4.1</code>), unpair the Tandem app, open Pair Device on the pump, type the 6 digits, Pair. Expect <code>CONNECTING</code>, <code>BONDING</code>, <code>JPAKE 1/4</code>–<code>4/4</code>, <code>PAIRED</code>, then a reading.</li>
+  <li><b>Live strip:</b> the black strip jumps edge to edge on every refresh and <code>NOW</code> matches the pump clock.</li>
+  <li><b>Before the first ride:</b> the enclosure tests (submersion, hose, fog, shaker, drop, link through the closed case).</li>
+</ul>
+<p>Setup mode later: hold the button while powering on (reset or power cycle, not a wake from <code>OFF</code>).</p>
+</section>
+
+<!-- ============================================================ TROUBLE -->
+<section id="trouble">
+<h2><span class="n">12</span> Troubleshooting</h2>
+<div class="tablewrap"><table>
+<tr><th>Symptom</th><th>Likely cause</th><th>Fix</th></tr>
+<tr><td>Nothing on the screen, no log</td><td>Battery plug reversed, loose, or cell flat / protection tripped</td><td>Unplug. Check polarity with a meter. Charge over USB. Re-seat and lock the plug.</td></tr>
+<tr><td>Image upside down</td><td>Panel orientation</td><td>Set <code>EPD_FLIP</code> to 1 in <code>src/epd.c</code>, re-flash.</td></tr>
+<tr><td>Upload fails</td><td>Charge-only cable, panel jack without data lines, or the wrong env</td><td>Data cable; plug straight into the board with the lid open; use <code>pio run -t upload</code> (env <code>e290</code>). The board has RST and BOOT buttons beside the user button if a manual boot mode is needed <span class="confirm">CONFIRM</span>.</td></tr>
+<tr><td>Button does nothing</td><td>Plunger not reaching the button</td><td>Check the plunger and boot seat; check GPIO21 goes low on press.</td></tr>
+<tr><td>Battery voltage looks wrong; calibration refused</td><td>Meter read at the wrong point, or a wiring fault</td><td>Measure at the board's battery connector. Scale must land in 4.0–6.0.</td></tr>
+<tr><td><code>OFF - BATTERY</code> too early or late</td><td>Low-battery cut (3450 mV, resume 3600 mV)</td><td>Charge. If the cell protection trips first, raise <code>VBAT_LOW_MV</code> in <code>policy.h</code>.</td></tr>
+<tr><td><code>POWER LOST</code> at every boot</td><td>Hold-up ticked as fitted without the hardware, or the sense wire is off GPIO17</td><td>Hold the button while powering on (skips the check), untick <b>fitted</b>, or fix the P4 pin 35 wire.</td></tr>
+<tr><td>Screen frozen on a reading</td><td>Battery lost without the hold-up</td><td>Trust the pump. Check the battery plug and lock. Fit the hold-up.</td></tr>
+<tr><td><code>PAIRING FAILED</code></td><td>Code wrong or expired, or 3 tries in 10 min</td><td>Open Pair Device again for a fresh code; restart setup.</td></tr>
+<tr><td><code>PAIR AGAIN</code></td><td>Pump rejected the stored secret</td><td>Wait for the 5-minute retry; if it stays, remove the reader on the pump and pair again.</td></tr>
+<tr><td><code>NO PUMP LINK</code> with the pump close</td><td>Pump Bluetooth stuck, or weak link through the case</td><td>Restart the pump. Compare RSSI lid on and off; keep metal out of the antenna zone.</td></tr>
+<tr><td>Mist inside the pane</td><td>Wet air sealed in, vent blocked</td><td>Dry the case, new sachet, check the vent and gasket.</td></tr>
+</table></div>
+<p>Full screen meanings and more pump-link cases: <code>firmware/dirtbike-reader/README.md</code>, "Reading the screen" and "Troubleshooting".</p>
+</section>
+
+<!-- ============================================================ ISSUES -->
+<section id="issues">
+<h2><span class="n">13</span> Known inconsistencies in the docs</h2>
+<p>Found while writing this guide. Not fixed here. This guide follows <code>board.h</code> and <code>hardware/holdup/README.md</code>, which match the firmware.</p>
+<div class="issue"><strong>1. Two different hold-up designs.</strong> The enclosure README ("Hold-up power (G9) space", and step 1 of "Battery connector") puts a diode <b>in the battery lead</b>, uses two 1 F 2.7 V supercaps in series (0.5 F), senses with a resistor divider, quotes about 3 s, and says the firmware side is not built. The holdup README replaces <b>Q1 on the board</b> with D2, uses a 1.5–3 F 5.4 V cap with an LM66100, senses with a 2N7002 on GPIO17 (as <code>board.h</code> does), budgets about 6 s, and rejects a diode in the battery lead because it would block charging. The firmware support exists.</div>
+<div class="issue"><strong>2. Space for the hold-up.</strong> The enclosure README reserves a 15 x 8 x 19.5 mm bay sized for 8 mm cylindrical cells. The holdup README says the case has no room reserved for C1 and the perfboard. Check the size of your C1 and perfboard against the bay before ordering.</div>
+</section>
+
+</main>
+</body>
+</html>

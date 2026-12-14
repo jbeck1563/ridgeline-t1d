@@ -15,6 +15,7 @@ The specification is the protocol investigation in [`docs/dirtbike-reader-protoc
 | `host_test/` | Host test suite (report milestone M0) and tools. |
 | `velxio/` | The Velxio simulator project (README "Simulator"). |
 | [`../../hardware/holdup/`](../../hardware/holdup/README.md) | The optional hold-up supercap that makes a lost battery show `NO DATA` (G9). |
+| [`../../hardware/build-guide/`](../../hardware/build-guide/index.html) | Step-by-step build guide with colour-coded wiring diagrams: parts, wiring, assembly, flashing, first power-on checks. |
 
 ## Build
 
