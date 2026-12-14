@@ -49,7 +49,7 @@ Default overall size: body 117.6 x 56.7 x 24.9 mm, lid 8.1 mm (flat). The pane s
 | Lanyard: 1.5-2 mm braided stainless cable with crimp loops, or 3 mm cord, about 250 mm | 1 | Lug on the mount adapter to the handlebar |
 | Hot glue or neutral-cure silicone | | Battery connector lock, ribbon hold-down |
 | Low-strength threadlocker (purple) | | Lid screw tips only, see Assembly |
-| Hold-up parts (G9, see Hold-up power) | | Bench design first; the space is reserved |
+| Hold-up parts (G9, see Hold-up power) | | Optional; parts in `hardware/holdup/README.md`. Not shown to fit the reserved bay |
 
 ## Print settings
 
@@ -67,7 +67,7 @@ Default overall size: body 117.6 x 56.7 x 24.9 mm, lid 8.1 mm (flat). The pane s
 
 The board's battery socket is a 1.25 mm pitch 2-pin friction connector (Heltec calls it SH1.25-2P; earlier versions of this README called it MX1.25). The PL103665 is sold with a PH-2.0 plug. A connector that shakes out leaves the e-paper frozen on its last screen with no warning, so fix it in place:
 
-1. **Re-terminate.** Cut the PH-2.0 plug off the cell and solder its leads to the plug lead that came with the board. Stagger the two joints by about 10 mm, cover each with heat-shrink and a sleeve over both. Check polarity with a meter before the first connection: a swapped pair can destroy the board. If you fit the G9 hold-up pack, its diode goes in this lead (see Hold-up power).
+1. **Re-terminate.** Cut the PH-2.0 plug off the cell and solder its leads to the plug lead that came with the board. Stagger the two joints by about 10 mm, cover each with heat-shrink and a sleeve over both. Check polarity with a meter before the first connection: a swapped pair can destroy the board. The G9 hold-up does not change this lead: its diode replaces Q1 on the board (see Hold-up power).
 2. **Strain relief.** Twist the lead and press it into the floor clip, leaving a 10-15 mm slack loop between the clip and the socket. A pull then stops at the clip, and vibration does not load the socket.
 3. **Lock (default).** After plugging in, run a bead of hot glue or neutral-cure silicone over the plug and socket and onto the PCB. Both peel off for service.
 4. **Soldered option.** The most vibration-proof choice is to solder the leads straight to the board's battery pads, if your board exposes them (UNCONFIRMED: check the silkscreen and a meter). Keep the clip for strain relief. The cell then comes out only with a soldering iron.
@@ -98,12 +98,14 @@ The board's battery socket is a 1.25 mm pitch 2-pin friction connector (Heltec c
 
 ## Hold-up power (G9) space
 
-A battery lead that comes out or a protection trip leaves the e-paper showing a stale screen as if it were current. The G9 fix keeps the board running for about 3 s after the battery goes, so the firmware can draw `NO DATA`. The electrical design is bench work and the firmware side is not built yet; the case reserves the space now:
+A battery lead that comes out or a protection trip leaves the e-paper showing a stale screen as if it were current. The G9 hold-up keeps the board running for a few seconds after the battery goes, so the firmware can draw `NO DATA`, `POWER LOST`, `CHECK BATTERY`. The design is in [`hardware/holdup/README.md`](../holdup/README.md), and the firmware reads it on GPIO17 (`PIN_HOLDUP_SENSE` in `firmware/dirtbike-reader/src/board.h`). In short: D2, a low-Vf Schottky, replaces the board's Q1; C1 (1.5-3 F, 5.4 V) charges from VSYS through R1 and feeds VSYS back through U1, an LM66100 ideal diode; a 2N7002 (Q2) senses the battery side on GPIO17; about 50 mA for 6 s. Follow that README for the parts, the rework and the bench test. The battery lead itself is not changed: a diode in it would block charging.
 
-- **Bay:** the USB-end corner on the button side, between the end wall, the bottom long wall, the board's USB-end pillar and a floor rib: 15 x 8 x 19.5 mm (`holdup_bay()` in `enclosure.scad`; `check.sh` tests it against the body, the board and the jack). It is about 26 mm from the antenna zone, so the metal cans do not detune the antenna.
-- **What fits:** two 1 F 2.7 V supercaps, 8 mm diameter and up to 13 mm long, stacked one above the other with their axes along the case, in series (0.5 F, 5.4 V), with a balancing resistor across each. Choose low-ESR cells (well under 1 ohm): coin-style 5.5 V supercaps are too large for the bay and their tens-of-ohms ESR cannot supply the board's current peaks **(estimate)**.
-- **Wiring:** battery + through a diode (a low-Vf Schottky, or better a P-MOSFET ideal diode) to the board's battery input; the supercap pack across the board side; a resistor divider from the battery side to a spare GPIO so the firmware sees the battery go. The diode and divider go in heat-shrink on the re-terminated battery lead.
-- **Energy (estimate):** at 3.9 V battery and 0.3 V across a Schottky, 0.5 F holds about 0.5 J above 3.3 V, against about 0.4 J needed for 3 s at 40 mA. That is marginal with a Schottky at low battery, which is why an ideal diode is better. Measure it on the bench before relying on it.
+- **Bay:** the USB-end corner on the button side, between the end wall, the bottom long wall, the board's USB-end pillar and a floor rib: 15 x 8 x 19.5 mm (`holdup_bay()` in `enclosure.scad`; `check.sh` tests it against the body, the board and the jack). It is about 26 mm from the antenna zone, so metal parts there do not detune the antenna.
+- **Fit check: the hold-up parts are not shown to fit the bay.**
+  - D2 needs no bay space: it sits on the board, across Q1's pads.
+  - C1: the bay was sized for two 8 mm diameter cells up to 13 mm long, stacked: two 1 F 2.7 V cells in series, 0.5 F. The holdup README needs 1.5-3 F (1 F is already marginal there), so the bay holds a third or less of the smallest C1 it allows. The case size of the PHV-5R4V305-R (3 F) or PHV-5R4V155-R (1.5 F) is not stated in the repo: **CONFIRM** it against 15 x 8 x 19.5 mm before ordering.
+  - U1 (SC-70-6), Q2 (SOT-23) and R1-R4 go on a piece of perfboard whose size the repo does not give (**CONFIRM**). The bay has no allowance for it next to C1.
+  - Until this is settled, the case has no confirmed place for C1 and the perfboard. The choice is a smaller C1 (shorter hold-up, below the holdup README's 1.5 F minimum) or a larger bay (an enclosure change). Keep whatever you fit out of the antenna zone.
 
 ## Tests before the first ride
 

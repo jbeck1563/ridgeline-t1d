@@ -90,4 +90,4 @@ While riding, the reader reads GPIO17 every 100 ms. After 5 "absent" readings in
 
 ## Enclosure
 
-The case in `hardware/enclosure` has no room reserved for C1 and the perfboard. Size the parts first, then add a pocket in a separate enclosure change. Keep them out of the antenna keep-out zone.
+The case in `hardware/enclosure` reserves a 15 x 8 x 19.5 mm hold-up bay (`holdup_bay()` in `enclosure.scad`), but it was sized for 0.5 F of 8 mm cells, and C1 and the perfboard are not shown to fit it. See "Hold-up power (G9) space" in `hardware/enclosure/README.md` for the check. Size the parts first; a larger bay is a separate enclosure change. Keep them out of the antenna keep-out zone.
