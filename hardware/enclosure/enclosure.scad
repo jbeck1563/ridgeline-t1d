@@ -59,7 +59,7 @@ fence_t = 1.2; fence_h = 4;
 floor_t = 2.5;
 wall_lo = 3.0;          // lower wall
 fpc_gap = 2.0;          // board FPC end to end wall (ribbon bend)
-usb_gap = 16.0;         // board USB end to end wall: room for a 90-degree USB-C plug and the pigtail
+usb_gap = 26.0;         // board USB end to end wall: the 90-degree USB-C plug, the pigtail and the G9 hold-up bay (c1_l)
 in_r = 2.0;             // interior corner radius
 pad_t = 3.0;            // EPDM pad under each board corner, free
 pad_c = 2.0;            // pad when the lid is closed (33% compression)
@@ -113,7 +113,14 @@ vent = true;            // hole for an adhesive ePTFE vent on the outside of the
 vent_x = 30; vent_z = 9; vent_hole = 3.0;
 vent_pad_d = 12;        // flat needed around the hole for the vent's adhesive ring, UNCONFIRMED (check your vent)
 rib_t = 1.0; rib_h = 8; // floor ribs closing the desiccant pocket and the hold-up bay
-cap_h = 19.5;           // hold-up bay height above the floor (supercap pack, G9)
+// G9 hold-up (hardware/holdup): C1 lies on its side along the bottom long wall, the two cells one above
+// the other, leads toward the board, bent up into the perfboard, which lies on top of C1.
+// C1 = Eaton PHV-5R4V155-R (1.5 F), maximum body size from the Eaton PHV data sheet (Technical Data 4403, Sept 2024).
+// The 3 F PHV-5R4V305-R has the same cross-section but is 32.5 long: it needs usb_gap = 36.5.
+c1_t = 9.0; c1_w = 17.3; c1_l = 22.0;  // across the case, height, along the case
+c1_lead = 2.5;          // lead bend at the end of the body
+perf_t = 4.0;           // perfboard 7.6 x 22.9 (3 x 9 holes, 2.54 mm): 1.6 board, SMD parts above, solder below; assumed
+cap_h = c1_w + 0.5 + perf_t; // hold-up bay height above the floor
 
 /* [Other ports] */
 button21 = true;        // sealed glove button for GPIO21: TPU dome boot outside, PETG plunger inside
@@ -137,7 +144,7 @@ ear_t = 6;
 ear_gap = tongue_core + 4 * tooth_h + 0.3; // teeth clear when loose; ears flex in when tightened
 ear_pivot_h = 11;       // base plate top to pivot
 adapter_t = 5;
-adapter_ins = [[0.5, 8], [0.5, 28.6], [92, 8], [92, 28.6]]; // inserts in floor bosses (board frame)
+adapter_ins = [[0.5, 9.6], [0.5, 27.0], [92, 9.6], [92, 27.0]]; // inserts in floor bosses (board frame); y leaves the hold-up bay c1_t wide
 lug_l = 8; lug_w = 12; lug_h = 8; lug_hole = 4.0; // lanyard lug under the adapter's FPC end (cord along y)
 boss_d = 6.4; boss_h = 5;
 m3_head_d = 6.0; m3_head_h = 3.2;
@@ -217,6 +224,9 @@ if (usb_panel != "none") {
 if (vent) assert(vent_z - vent_pad_d / 2 >= 0.5 && vent_z + vent_pad_d / 2 <= body_h - rim_h - (rim_w - wall_lo)
                  && abs(vent_x - (in_x0 + 6)) > lobe_r + vent_pad_d / 2 && abs(vent_x - mid_x) > lobe_r + vent_pad_d / 2,
                  "vent flat runs into the rim chamfer, the floor or a screw lobe");
+assert(in_x1 - 0.6 - end_x0 >= c1_l + c1_lead + 0.5 && cap_y1 - in_y0 - 0.6 >= c1_t + 0.5
+       && floor_t + 0.05 + cap_h <= body_h - 0.3, "hold-up bay too small for C1 and the perfboard");
+assert(dist_rect([end_x0, cap_y1], ant_x0, ant_x1, ant_y0, brd_w) >= antenna_keepout, "hold-up bay is inside the antenna keepout");
 echo(str("hold-up bay ", in_x1 - 0.6 - end_x0, " x ", cap_y1 - in_y0 - 0.6, " x ", cap_h, " mm; desiccant pocket ",
          in_x1 - 0.6 - end_x0, " x ", in_y1 - 0.6 - desic_y0 - rib_t, " x ", body_h - floor_t - 1, " mm; hold-up bay to antenna ",
          dist_rect([end_x0, cap_y1], ant_x0, ant_x1, ant_y0, brd_w), " mm"));
