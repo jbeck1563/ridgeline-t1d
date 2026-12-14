@@ -35,7 +35,6 @@
   .warn { border-left: 6px solid var(--red); background: #fff1f1; padding: 12px 16px; border-radius: 8px; margin: 14px 0; }
   .warn strong:first-child { color: var(--red); }
   .note { border-left: 6px solid var(--blu); background: #eef5ff; padding: 12px 16px; border-radius: 8px; margin: 14px 0; }
-  .issue { border-left: 6px solid var(--org); background: #fff6e8; padding: 12px 16px; border-radius: 8px; margin: 14px 0; }
   .confirm { display: inline-block; background: #fff1c2; color: #6b4e00; border: 1px solid #e3c25a; border-radius: 5px; font-size: 12px; font-weight: 700; padding: 0 6px; letter-spacing: .03em; }
   .opt { display: inline-block; background: #e8eefc; color: #23408e; border-radius: 5px; font-size: 12px; font-weight: 700; padding: 0 6px; }
   figure { margin: 16px 0 6px; }
@@ -95,7 +94,6 @@
   <li><a href="#flash">Flash the firmware</a></li>
   <li><a href="#firston">First power-on checks</a></li>
   <li><a href="#trouble">Troubleshooting</a></li>
-  <li><a href="#issues">Known inconsistencies in the docs</a></li>
 </ol></nav>
 
 <div class="note"><strong>How to read this guide.</strong> Every pin, part and value comes from the repo: <code>firmware/dirtbike-reader/src/board.h</code>, <code>hardware/holdup/README.md</code>, <code>hardware/enclosure/README.md</code> and <code>firmware/dirtbike-reader/README.md</code>. Anything those files do not state is marked <span class="confirm">CONFIRM</span>: it is your choice, so check it on your parts before you build.</div>
@@ -117,7 +115,7 @@
 <div class="tablewrap"><table>
 <tr><th>Ref</th><th>Part</th><th>Notes</th></tr>
 <tr><td>D2</td><td>Low-Vf Schottky, at least 1 A, SOD-123 or SOD-323 (e.g. PMEG2010, or a 1N5819WS like the board's D1)</td><td>Replaces Q1: anode on pad 3, cathode on pad 2, pad 1 (gate) left open.</td></tr>
-<tr><td>C1</td><td>Eaton PHV-5R4V305-R, 3 F, 5.4 V, about 80 mΩ ESR</td><td>Or PHV-5R4V155-R (1.5 F), or any 5.5 V two-cell module with balancing. Fit 1.5–3 F. Check its size against the case first (<a href="#issues">see issue 2</a>).</td></tr>
+<tr><td>C1</td><td>Eaton PHV-5R4V305-R, 3 F, 5.4 V, about 80 mΩ ESR</td><td>Or PHV-5R4V155-R (1.5 F), or any 5.5 V two-cell module with balancing. Fit 1.5–3 F. Not shown to fit the case's hold-up bay: check its size first (<a href="#holdup">section 6</a>) <span class="confirm">CONFIRM size</span>.</td></tr>
 <tr><td>U1</td><td>TI LM66100DCKR ideal diode, SC-70-6</td><td>Pins: 1 VIN, 2 GND, 3 CE, 4 N/C, 5 ST, 6 VOUT.</td></tr>
 <tr><td>R1</td><td>22 Ω, 0603 or 0805</td><td>Cap charge resistor.</td></tr>
 <tr><td>R2</td><td>10 kΩ</td><td>Bleed on VBAT (47 kΩ allowed only after the bench test).</td></tr>
@@ -377,6 +375,7 @@
   <li>Wire, following the diagram: <span style="color:var(--org)">VSYS</span> from Q1 pad 2 to R1 and U1 VOUT; <span style="color:var(--red)">VBAT</span> from Q1 pad 3 (or JP1 pin 1) to R2 and R3; <span style="color:var(--blk)">GND</span>; <span style="color:var(--yel)">3V3</span> from a header 3V3 pin to R4; <span style="color:var(--grn)">Q2 drain</span> to header P4 pin 35 (GPIO17).</li>
   <li>Bench test before closing the case (holdup README "Bench test"), then tick <b>fitted</b> on the setup page (<a href="#firston">section 11</a>).</li>
 </ol>
+<div class="warn"><strong>Space in the case.</strong> The case reserves a 15 x 8 x 19.5 mm hold-up bay in the USB-end corner on the button side (enclosure README, "Hold-up power (G9) space"). It was sized for two 8 mm cells, 0.5 F in all; C1 must be 1.5–3 F. The repo gives neither C1's case size nor the perfboard's <span class="confirm">CONFIRM</span>, so the parts are not shown to fit. Measure them against the bay before ordering. D2 sits on the board and needs no bay space.</div>
 <p>Another free pin works if GPIO17 is taken: GPIO40, 41, 42, 47, 48 on P4 (41 and 42 are JTAG). Pick an RTC-capable pin (GPIO0–21) and change <code>PIN_HOLDUP_SENSE</code> in <code>board.h</code>.</p>
 </section>
 
@@ -462,7 +461,7 @@
   <li><b>Gasket.</b> 3 mm EPDM strip into the lid groove, not stretched, glued in. Butt-join the ends with CA on a long side.</li>
   <li><b>Battery.</b> <span style="color:var(--red)">Polarity checked</span> (section 5). Foam-tape the cell to the floor between the fences, against the FPC-end pillars, lead toward the USB end. Press the twisted lead into the floor clip with a 10–15 mm slack loop.</li>
   <li><b>Board.</b> EPDM pad on each pillar top. Plug the <span style="color:var(--red)">battery lead</span> into JP1 and the <span style="color:var(--org)">jack's FPC plug</span> into the board's USB-C socket. Lower the board face up so the pegs go through the four mounting slots. Lock the battery plug with hot glue or silicone. Hold the display ribbon down with hot glue or Kapton.<br><b>Now flash and test (sections 10 and 11).</b></li>
-  <li><b>Hold-up</b> <span class="opt">OPTIONAL</span>. Fit the perfboard, keeping it clear of the antenna zone (top edge, USB end). See <a href="#issues">issue 2</a> on space.</li>
+  <li><b>Hold-up</b> <span class="opt">OPTIONAL</span>. Fit C1 and the perfboard, keeping them clear of the antenna zone (top edge, USB end). They are not shown to fit the hold-up bay: see <a href="#holdup">section 6</a>.</li>
   <li><b>Desiccant.</b> Sachet into the pocket in the USB-end corner on the antenna side.</li>
   <li><b>Button.</b> Plunger into the square hole from inside, paddle toward the user button. TPU boot in the outside counterbore with a ring of silicone under its flange.</li>
   <li><b>Lid.</b> <code>USB END</code> mark at the jack end. Six M3 x 14 screws, a small drop of purple threadlocker on the tips only (keep it off the plastic and pane). Tighten in a cross pattern until the lid lands on the rim. Do not overtighten.</li>
@@ -526,14 +525,6 @@ pio device monitor                # logs, 115200 baud</code></pre>
 <tr><td>Mist inside the pane</td><td>Wet air sealed in, vent blocked</td><td>Dry the case, new sachet, check the vent and gasket.</td></tr>
 </table></div>
 <p>Full screen meanings and more pump-link cases: <code>firmware/dirtbike-reader/README.md</code>, "Reading the screen" and "Troubleshooting".</p>
-</section>
-
-<!-- ============================================================ ISSUES -->
-<section id="issues">
-<h2><span class="n">13</span> Known inconsistencies in the docs</h2>
-<p>Found while writing this guide. Not fixed here. This guide follows <code>board.h</code> and <code>hardware/holdup/README.md</code>, which match the firmware.</p>
-<div class="issue"><strong>1. Two different hold-up designs.</strong> The enclosure README ("Hold-up power (G9) space", and step 1 of "Battery connector") puts a diode <b>in the battery lead</b>, uses two 1 F 2.7 V supercaps in series (0.5 F), senses with a resistor divider, quotes about 3 s, and says the firmware side is not built. The holdup README replaces <b>Q1 on the board</b> with D2, uses a 1.5–3 F 5.4 V cap with an LM66100, senses with a 2N7002 on GPIO17 (as <code>board.h</code> does), budgets about 6 s, and rejects a diode in the battery lead because it would block charging. The firmware support exists.</div>
-<div class="issue"><strong>2. Space for the hold-up.</strong> The enclosure README reserves a 15 x 8 x 19.5 mm bay sized for 8 mm cylindrical cells. The holdup README says the case has no room reserved for C1 and the perfboard. Check the size of your C1 and perfboard against the bay before ordering.</div>
 </section>
 
 </main>
