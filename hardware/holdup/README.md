@@ -50,7 +50,7 @@ Why not something simpler:
 | Ref | Part | Notes |
 | --- | --- | --- |
 | D2 | Low-Vf Schottky, at least 1 A, SOD-123 or SOD-323 (e.g. PMEG2010 or a 1N5819WS like D1) | Fits across Q1's SOT-23 pads 3 (anode) and 2 (cathode). Leave pad 1 (gate) open. |
-| C1 | Eaton PHV-5R4V305-R, 3 F, 5.4 V, about 80 mOhm ESR | Or PHV-5R4V155-R (1.5 F), or any 5.5 V two-cell module with balancing. Check the size against the case before ordering. |
+| C1 | Eaton PHV-5R4V305-R, 3 F, 5.4 V, about 80 mOhm ESR | Or PHV-5R4V155-R (1.5 F), or any 5.5 V two-cell module with balancing. The case in `hardware/enclosure` takes only the 1.5 F PHV-5R4V155-R (see Enclosure). |
 | U1 | TI LM66100DCKR ideal diode, SC-70-6 | Pins: 1 VIN, 2 GND, 3 CE, 4 N/C, 5 ST, 6 VOUT. |
 | R1 | 22 Ohm, 0603 or 0805 | |
 | R2 | 10 kOhm | Bleed. See the bench test for a higher value. |
@@ -58,7 +58,7 @@ Why not something simpler:
 | R3 | 1 kOhm | Gate series resistor. |
 | R4 | 100 kOhm to 3V3 | From the always-on VDD_3V3 (a 3V3 pin on the header). |
 
-Build it on a small piece of perfboard. Use short, thick wires from VSYS (Q1 pad 2) and GND to C1 and U1: the hold-up current flows through them.
+Build it on a small piece of perfboard: about 7.6 x 22.9 mm (3 x 9 holes) and no more than 4 mm thick with the parts fits the case (see Enclosure). Use short, thick wires from VSYS (Q1 pad 2) and GND to C1 and U1: the hold-up current flows through them.
 
 ## Energy
 
@@ -90,4 +90,4 @@ While riding, the reader reads GPIO17 every 100 ms. After 5 "absent" readings in
 
 ## Enclosure
 
-The case in `hardware/enclosure` reserves a 15 x 8 x 19.5 mm hold-up bay (`holdup_bay()` in `enclosure.scad`), but it was sized for 0.5 F of 8 mm cells, and C1 and the perfboard are not shown to fit it. See "Hold-up power (G9) space" in `hardware/enclosure/README.md` for the check. Size the parts first; a larger bay is a separate enclosure change. Keep them out of the antenna keep-out zone.
+The case in `hardware/enclosure` has a 25 x 9.6 x 21.8 mm hold-up bay (`holdup_bay()` in `enclosure.scad`) in the USB-end corner on the button side, outside the antenna keep-out zone. It takes C1 as the **1.5 F PHV-5R4V155-R** (at most 9.0 x 17.3 x 22.0 mm, Eaton [PHV data sheet](https://www.eaton.com/content/dam/eaton/products/electronic-components/resources/data-sheet/eaton-phv-supercapacitors-cylindrical-pack-data-sheet.pdf), Technical Data 4403), laid on its side, with the perfboard on top of it. The 3 F PHV-5R4V305-R is 32.5 mm long and does not fit; it would need the case another 10.5 mm longer. With 1.5 F, the step down from loss to the 2.9 V sag point leaves less margin in the cold than 3 F: run bench test step 6 (low battery, freezer) before relying on it. See "Hold-up power (G9) space" in `hardware/enclosure/README.md` for the layout.

@@ -25,7 +25,7 @@ Everything is generated from one parametric file, [`enclosure.scad`](enclosure.s
 | `stl/visor.stl` | Optional clip-on sun visor, one segment. Clips onto the top long edge between two screw lobes; the lid stays flat | PETG or ASA | (2) |
 | `stl/pane_template.stl`, `stl/pane_template.svg` | Cut template for the pane: outer line = pane, inner opening = window (keep tape outside it). Print the STL, or print the SVG at 100 % | any | 1 |
 
-Default overall size: body 117.6 x 56.7 x 24.9 mm, lid 8.1 mm (flat). The pane sits 1.8 mm above the e-paper; the whole active area stays visible up to about 24 degrees off-axis (the window is in the outer face, 5.6 mm above the e-paper at its narrowest).
+Default overall size: body 127.6 x 56.7 x 24.9 mm, lid 8.1 mm (flat). The pane sits 1.8 mm above the e-paper; the whole active area stays visible up to about 24 degrees off-axis (the window is in the outer face, 5.6 mm above the e-paper at its narrowest).
 
 ## Bill of materials
 
@@ -49,7 +49,7 @@ Default overall size: body 117.6 x 56.7 x 24.9 mm, lid 8.1 mm (flat). The pane s
 | Lanyard: 1.5-2 mm braided stainless cable with crimp loops, or 3 mm cord, about 250 mm | 1 | Lug on the mount adapter to the handlebar |
 | Hot glue or neutral-cure silicone | | Battery connector lock, ribbon hold-down |
 | Low-strength threadlocker (purple) | | Lid screw tips only, see Assembly |
-| Hold-up parts (G9, see Hold-up power) | | Optional; parts in `hardware/holdup/README.md`. Not shown to fit the reserved bay |
+| Hold-up parts (G9, see Hold-up power) | | Optional; parts in `hardware/holdup/README.md`. The bay takes C1 as the 1.5 F PHV-5R4V155-R, not the 3 F PHV-5R4V305-R |
 
 ## Print settings
 
@@ -100,12 +100,13 @@ The board's battery socket is a 1.25 mm pitch 2-pin friction connector (Heltec c
 
 A battery lead that comes out or a protection trip leaves the e-paper showing a stale screen as if it were current. The G9 hold-up keeps the board running for a few seconds after the battery goes, so the firmware can draw `NO DATA`, `POWER LOST`, `CHECK BATTERY`. The design is in [`hardware/holdup/README.md`](../holdup/README.md), and the firmware reads it on GPIO17 (`PIN_HOLDUP_SENSE` in `firmware/dirtbike-reader/src/board.h`). In short: D2, a low-Vf Schottky, replaces the board's Q1; C1 (1.5-3 F, 5.4 V) charges from VSYS through R1 and feeds VSYS back through U1, an LM66100 ideal diode; a 2N7002 (Q2) senses the battery side on GPIO17; about 50 mA for 6 s. Follow that README for the parts, the rework and the bench test. The battery lead itself is not changed: a diode in it would block charging.
 
-- **Bay:** the USB-end corner on the button side, between the end wall, the bottom long wall, the board's USB-end pillar and a floor rib: 15 x 8 x 19.5 mm (`holdup_bay()` in `enclosure.scad`; `check.sh` tests it against the body, the board and the jack). It is about 26 mm from the antenna zone, so metal parts there do not detune the antenna.
-- **Fit check: the hold-up parts are not shown to fit the bay.**
+- **Bay:** the USB-end corner on the button side, between the end wall, the bottom long wall, the board's USB-end pillar and a floor rib: 25 x 9.6 x 21.8 mm (`holdup_bay()` in `enclosure.scad`; `check.sh` tests it against the body, the board and the jack). It is about 24 mm from the antenna zone, and `enclosure.scad` asserts that it stays outside `antenna_keepout`, so the metal parts in it do not detune the antenna.
+- **What goes in it:**
+  - C1: the **1.5 F PHV-5R4V155-R**. Its body is at most 9.0 x 17.3 x 22.0 mm (two 8.5 mm cells side by side; Eaton, [PHV Supercapacitors data sheet](https://www.eaton.com/content/dam/eaton/products/electronic-components/resources/data-sheet/eaton-phv-supercapacitors-cylindrical-pack-data-sheet.pdf), Technical Data 4403, September 2024). Lay it on its side against the bottom long wall, the two cells one above the other, with the leads toward the board, bent up at the end of the body (2.5 mm allowed for the bend).
+  - The perfboard lies flat on top of C1. Size assumed: 3 x 9 holes at 2.54 mm, cut to about 7.6 x 22.9 mm, 1.6 mm thick, no more than 4.0 mm thick with U1 (SC-70-6), Q2 (SOT-23) and R1-R4 (0603 or 0805) on top and the solder joints and wire ends below. C1's leads go straight into it. If yours is larger, it does not fit: `perf_t` and the bay asserts in `enclosure.scad` set the limit.
   - D2 needs no bay space: it sits on the board, across Q1's pads.
-  - C1: the bay was sized for two 8 mm diameter cells up to 13 mm long, stacked: two 1 F 2.7 V cells in series, 0.5 F. The holdup README needs 1.5-3 F (1 F is already marginal there), so the bay holds a third or less of the smallest C1 it allows. The case size of the PHV-5R4V305-R (3 F) or PHV-5R4V155-R (1.5 F) is not stated in the repo: **CONFIRM** it against 15 x 8 x 19.5 mm before ordering.
-  - U1 (SC-70-6), Q2 (SOT-23) and R1-R4 go on a piece of perfboard whose size the repo does not give (**CONFIRM**). The bay has no allowance for it next to C1.
-  - Until this is settled, the case has no confirmed place for C1 and the perfboard. The choice is a smaller C1 (shorter hold-up, below the holdup README's 1.5 F minimum) or a larger bay (an enclosure change). Keep whatever you fit out of the antenna zone.
+  - Fix C1 to the floor with a strip of the acrylic foam tape, and the perfboard to C1 the same way, so neither rattles.
+- **Why 1.5 F and not 3 F:** the PHV-5R4V305-R has the same cross-section but is 32.5 mm long. The 1.5 F bay already needed the case 10 mm longer (`usb_gap` 16 to 26 mm; the case was 117.6 mm long), and 3 F would need 10.5 mm more (`usb_gap = 36.5`). 1.5 F is inside the holdup README's 1.5-3 F range. To make room, the four mount-adapter inserts also moved 1.6 mm toward the case's centre line (y 8 and 28.6 to 9.6 and 27.0), so print the mount adapter and the body together. The USB-C jack's 0.1 m FPC spans the extra length.
 
 ## Tests before the first ride
 
@@ -156,7 +157,7 @@ The Heltec datasheet's "Physical dimensions" page is empty and Heltec publishes 
 
 ## Antenna
 
-The board's 2.4 GHz antenna is a spring antenna on the top edge at the USB end. No lid screw or insert sits within `antenna_keepout` (15 mm) of that zone; `enclosure.scad` asserts this and refuses to render if a parameter change moves a screw into it. The nearest metal is the USB-C jack's body, about 14 mm from the zone at the end wall, and two mount-adapter inserts under the floor, beyond the board's end and about 20 mm below the antenna. The hold-up bay is on the far side, about 26 mm away; the desiccant pocket beside the antenna holds no metal. The battery pouch overlaps about 5 mm of the antenna zone from about 10 mm below the PCB. If the BLE link to the pump is weak, check RSSI with the lid on and off before changing anything.
+The board's 2.4 GHz antenna is a spring antenna on the top edge at the USB end. No lid screw or insert sits within `antenna_keepout` (15 mm) of that zone; `enclosure.scad` asserts this and refuses to render if a parameter change moves a screw into it. The nearest metal is the USB-C jack's body, about 23 mm from the zone at the end wall, and two mount-adapter inserts under the floor, beyond the board's end and about 20 mm below the antenna. The hold-up bay is on the far side, about 24 mm away; the desiccant pocket beside the antenna holds no metal. The battery pouch overlaps about 5 mm of the antenna zone from about 10 mm below the PCB. If the BLE link to the pump is weak, check RSSI with the lid on and off before changing anything.
 
 ## Changing the design
 

@@ -115,7 +115,7 @@
 <div class="tablewrap"><table>
 <tr><th>Ref</th><th>Part</th><th>Notes</th></tr>
 <tr><td>D2</td><td>Low-Vf Schottky, at least 1 A, SOD-123 or SOD-323 (e.g. PMEG2010, or a 1N5819WS like the board's D1)</td><td>Replaces Q1: anode on pad 3, cathode on pad 2, pad 1 (gate) left open.</td></tr>
-<tr><td>C1</td><td>Eaton PHV-5R4V305-R, 3 F, 5.4 V, about 80 mΩ ESR</td><td>Or PHV-5R4V155-R (1.5 F), or any 5.5 V two-cell module with balancing. Fit 1.5–3 F. Not shown to fit the case's hold-up bay: check its size first (<a href="#holdup">section 6</a>) <span class="confirm">CONFIRM size</span>.</td></tr>
+<tr><td>C1</td><td>Eaton PHV-5R4V305-R, 3 F, 5.4 V, about 80 mΩ ESR</td><td>Or PHV-5R4V155-R (1.5 F), or any 5.5 V two-cell module with balancing. Fit 1.5–3 F. <b>For the case, buy the 1.5 F PHV-5R4V155-R</b> (at most 9.0 x 17.3 x 22.0 mm, Eaton data sheet): the 3 F part is 32.5 mm long and does not fit the hold-up bay (<a href="#holdup">section 6</a>).</td></tr>
 <tr><td>U1</td><td>TI LM66100DCKR ideal diode, SC-70-6</td><td>Pins: 1 VIN, 2 GND, 3 CE, 4 N/C, 5 ST, 6 VOUT.</td></tr>
 <tr><td>R1</td><td>22 Ω, 0603 or 0805</td><td>Cap charge resistor.</td></tr>
 <tr><td>R2</td><td>10 kΩ</td><td>Bleed on VBAT (47 kΩ allowed only after the bench test).</td></tr>
@@ -375,7 +375,7 @@
   <li>Wire, following the diagram: <span style="color:var(--org)">VSYS</span> from Q1 pad 2 to R1 and U1 VOUT; <span style="color:var(--red)">VBAT</span> from Q1 pad 3 (or JP1 pin 1) to R2 and R3; <span style="color:var(--blk)">GND</span>; <span style="color:var(--yel)">3V3</span> from a header 3V3 pin to R4; <span style="color:var(--grn)">Q2 drain</span> to header P4 pin 35 (GPIO17).</li>
   <li>Bench test before closing the case (holdup README "Bench test"), then tick <b>fitted</b> on the setup page (<a href="#firston">section 11</a>).</li>
 </ol>
-<div class="warn"><strong>Space in the case.</strong> The case reserves a 15 x 8 x 19.5 mm hold-up bay in the USB-end corner on the button side (enclosure README, "Hold-up power (G9) space"). It was sized for two 8 mm cells, 0.5 F in all; C1 must be 1.5–3 F. The repo gives neither C1's case size nor the perfboard's <span class="confirm">CONFIRM</span>, so the parts are not shown to fit. Measure them against the bay before ordering. D2 sits on the board and needs no bay space.</div>
+<div class="warn"><strong>Space in the case.</strong> The case has a 25 x 9.6 x 21.8 mm hold-up bay in the USB-end corner on the button side (enclosure README, "Hold-up power (G9) space"). It takes C1 as the 1.5 F PHV-5R4V155-R (at most 9.0 x 17.3 x 22.0 mm), laid on its side against the long wall with its leads toward the board, and a perfboard of about 7.6 x 22.9 mm (3 x 9 holes), no more than 4 mm thick with its parts, flat on top of C1. The 3 F PHV-5R4V305-R (32.5 mm long) does not fit. D2 sits on the board and needs no bay space.</div>
 <p>Another free pin works if GPIO17 is taken: GPIO40, 41, 42, 47, 48 on P4 (41 and 42 are JTAG). Pick an RTC-capable pin (GPIO0–21) and change <code>PIN_HOLDUP_SENSE</code> in <code>board.h</code>.</p>
 </section>
 
@@ -461,7 +461,7 @@
   <li><b>Gasket.</b> 3 mm EPDM strip into the lid groove, not stretched, glued in. Butt-join the ends with CA on a long side.</li>
   <li><b>Battery.</b> <span style="color:var(--red)">Polarity checked</span> (section 5). Foam-tape the cell to the floor between the fences, against the FPC-end pillars, lead toward the USB end. Press the twisted lead into the floor clip with a 10–15 mm slack loop.</li>
   <li><b>Board.</b> EPDM pad on each pillar top. Plug the <span style="color:var(--red)">battery lead</span> into JP1 and the <span style="color:var(--org)">jack's FPC plug</span> into the board's USB-C socket. Lower the board face up so the pegs go through the four mounting slots. Lock the battery plug with hot glue or silicone. Hold the display ribbon down with hot glue or Kapton.<br><b>Now flash and test (sections 10 and 11).</b></li>
-  <li><b>Hold-up</b> <span class="opt">OPTIONAL</span>. Fit C1 and the perfboard, keeping them clear of the antenna zone (top edge, USB end). They are not shown to fit the hold-up bay: see <a href="#holdup">section 6</a>.</li>
+  <li><b>Hold-up</b> <span class="opt">OPTIONAL</span>. Lay C1 (1.5 F) on its side in the hold-up bay (USB-end corner, button side), leads toward the board, and the perfboard flat on top of it; fix each with a strip of foam tape. See <a href="#holdup">section 6</a>.</li>
   <li><b>Desiccant.</b> Sachet into the pocket in the USB-end corner on the antenna side.</li>
   <li><b>Button.</b> Plunger into the square hole from inside, paddle toward the user button. TPU boot in the outside counterbore with a ring of silicone under its flange.</li>
   <li><b>Lid.</b> <code>USB END</code> mark at the jack end. Six M3 x 14 screws, a small drop of purple threadlocker on the tips only (keep it off the plastic and pane). Tighten in a cross pattern until the lid lands on the rim. Do not overtighten.</li>
