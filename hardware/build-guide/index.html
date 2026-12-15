@@ -96,7 +96,7 @@
   <li><a href="#trouble">Troubleshooting</a></li>
 </ol></nav>
 
-<div class="note"><strong>How to read this guide.</strong> Every pin, part and value comes from the repo: <code>firmware/dirtbike-reader/src/board.h</code>, <code>hardware/holdup/README.md</code>, <code>hardware/enclosure/README.md</code> and <code>firmware/dirtbike-reader/README.md</code>. Anything those files do not state is marked <span class="confirm">CONFIRM</span>: it is your choice, so check it on your parts before you build.</div>
+<div class="note"><strong>How to read this guide.</strong> Every pin, part and value comes from the repo, except the wire gauges, which are this guide's recommendation: <code>firmware/dirtbike-reader/src/board.h</code>, <code>hardware/holdup/README.md</code>, <code>hardware/enclosure/README.md</code> and <code>firmware/dirtbike-reader/README.md</code>. Anything those files do not state is marked <span class="confirm">CONFIRM</span>: it is your choice, so check it on your parts before you build.</div>
 
 <!-- ============================================================ PARTS -->
 <section id="parts">
@@ -144,7 +144,12 @@
 <tr><td>Lanyard: 1.5–2 mm stainless cable with crimp loops, or 3 mm cord, ~250 mm</td><td>1</td><td></td></tr>
 <tr><td>Hot glue or neutral-cure silicone; low-strength (purple) threadlocker; heat-shrink</td><td></td><td></td></tr>
 </table></div>
-<p><b>Wire:</b> the repo names no wire gauge. Keep the board's own battery lead for the battery; for the hold-up, use short, thick wires from VSYS and GND to C1 and U1 (holdup README) <span class="confirm">CONFIRM gauge</span>.</p>
+<p><b>Wire</b> (this guide's recommendation; the repo names no gauge). Use stranded, silicone-insulated wire everywhere: it takes vibration and bends in the tight case. All runs are short and inside the case, so strength and fit matter more than ampacity.</p>
+<ul>
+  <li><b>Battery to board:</b> keep the board's own SH1.25 plug lead (typically 28 AWG) and splice the cell leads to it. The board draws well under 1 A over a short lead.</li>
+  <li><b>Hold-up power</b> (VSYS and GND to C1 and U1, and the board-side power joints): <b>24 AWG</b>. C1 carries the full board load during hold-up and D2 is rated 1 A. 24 AWG fits the hold-up bay; 22 AWG is stiffer than needed.</li>
+  <li><b>Hold-up sense and pull-up</b> (Q2 drain to GPIO17 / P4 pin 35, 3V3 to R4, VBAT to R2 and R3): <b>28–30 AWG</b>; 30 AWG Kynar wire-wrap wire routes easily on the perfboard. These carry well under 1 mA.</li>
+</ul>
 </section>
 
 <!-- ============================================================ TOOLS -->
@@ -278,7 +283,7 @@
   <line x1="700" y1="75" x2="760" y2="75" class="w r"/><line x1="700" y1="115" x2="760" y2="115" class="w k"/>
   <rect x="760" y="50" width="200" height="90" rx="8" class="board"/><text x="772" y="76" class="t">Board socket JP1</text>
   <text x="772" y="98" class="pl plr">pin 1  VBAT (+)</text><text x="772" y="122" class="pl plk">other  GND (−)</text>
-  <text x="20" y="172" class="s">Wire: keep the gauge of the board's lead (the repo names none: <tspan font-weight="700" fill="#6b4e00">CONFIRM</tspan>).</text><text x="20" y="190" class="s">Lock the plug with hot glue or silicone after plugging in. Strain-relieve the lead in the floor clip with a 10–15 mm slack loop.</text>
+  <text x="20" y="172" class="s">Wire: stranded silicone. Keep the board's SH1.25 lead (typically 28 AWG) and splice the cell leads to it.</text><text x="20" y="190" class="s">Lock the plug with hot glue or silicone after plugging in. Strain-relieve the lead in the floor clip with a 10–15 mm slack loop.</text>
 
   <text x="20" y="220" class="t">B. On-board power path (already on the board, schematic V0.3.1)</text>
   <text x="20" y="262" class="pl plr">JP1 VBAT</text>
@@ -363,7 +368,7 @@
   <text x="812" y="274" class="s">3 CE tied to 6 VOUT</text><text x="812" y="292" class="s">5 ST and 2 GND to GND</text>
   <line x1="905" y1="104" x2="905" y2="160" class="w o"/>
   <line x1="875" y1="310" x2="875" y2="420" class="w k"/><line x1="859" y1="420" x2="891" y2="420" stroke="#1a1a1a" stroke-width="3"/><line x1="865" y1="427" x2="885" y2="427" stroke="#1a1a1a" stroke-width="3"/><line x1="871" y1="434" x2="879" y2="434" stroke="#1a1a1a" stroke-width="3"/><text x="895" y="430" class="pl plk">GND</text>
-  <text x="20" y="460" class="s">Short, thick wires from VSYS (Q1 pad 2) and GND to C1 and U1: the hold-up current flows there. Gauge: CONFIRM.</text>
+  <text x="20" y="460" class="s">Power: 24 AWG stranded silicone, VSYS (Q1 pad 2) and GND to C1 and U1. Sense and pull-up: 28–30 AWG (30 AWG wire-wrap).</text>
 </svg>
 <figcaption>Hold-up. Build it on a small piece of perfboard. All wiring here is new (solid).</figcaption>
 </figure>
