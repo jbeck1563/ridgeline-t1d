@@ -4,6 +4,9 @@
 #include <string.h>
 
 #include "board.h"
+#ifdef BOARD_REVB
+#include "revb.h"
+#endif
 #include "display.h"
 #include "esp_bt.h"
 #include "driver/gpio.h"
@@ -866,6 +869,9 @@ void ride_run(const pairing_t *pairing, const char *code)
                 controlled_stop_lowbatt(mv);
             low_batt = bs == BATT_WARN;
             rtc_set_uptime((uint32_t)(now / 1000));
+#ifdef BOARD_REVB
+            revb_charge_poll(); /* charge window 5..45 C, charger state to the log */
+#endif
         }
 
         enum button_ev b = button_update(&btn_state, gpio_get_level(PIN_BUTTON) == 0, now, OFF_HOLD_MS);

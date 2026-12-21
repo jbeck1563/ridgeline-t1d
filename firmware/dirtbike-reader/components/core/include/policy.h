@@ -73,6 +73,17 @@ typedef struct {
 } holdup_t;
 bool holdup_update(holdup_t *h, bool battery_present);
 
+/* Rev B charge window (hardware/rev-b/README.md). The BQ25185's own TS window is about 1 to 60 C
+ * with no JEITA steps; while the reader is awake the firmware narrows it to CHARGE_MIN_C..
+ * CHARGE_MAX_C by disabling the charger (/CE high), with CHARGE_HYST_C of hysteresis at both ends.
+ * ntc_temp_c: the TS pin voltage (38 uA from the charger into a 10k, beta 3380 NTC) to deg C;
+ * false when the pin is unbiased (no adapter: the current source is off) or out of range. */
+#define CHARGE_MIN_C 5
+#define CHARGE_MAX_C 45
+#define CHARGE_HYST_C 3
+bool ntc_temp_c(int ts_mv, int *temp_c);
+bool charge_allowed(bool was_allowed, int temp_c);
+
 /* Stored-secret rejections (moonshot W9). A rejected login keeps the secret and retries every
  * SECRET_RETRY_MS (PAIR AGAIN shows meanwhile); the secret is erased only after
  * SECRET_REJECTS_MAX rejections on separate connections with no successful login between. */

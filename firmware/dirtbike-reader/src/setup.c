@@ -6,6 +6,9 @@
 #include <string.h>
 
 #include "board.h"
+#ifdef BOARD_REVB
+#include "revb.h"
+#endif
 #include "display.h"
 #include "esp_http_server.h"
 #include "esp_log.h"
@@ -108,12 +111,17 @@ static esp_err_t page(httpd_req_t *req, const char *notice)
     int pin = power_vbat_pin_mv(), mv = power_vbat_mv(), sc = power_vbat_scale_milli();
     n = add(html, n, cap,
         "<h2>Battery</h2><p>%d mV, about %d %% (rough: it reads low with Wi-Fi on and in the cold). "
-        "Divider scale %d.%03d (nominal 4.900), ADC pin %d mV."
+        "Scale %d.%03d (nominal %d.%03d), measured %d mV."
         "<p>Calibrate: measure the battery at the board's battery connector with a multimeter while this page "
         "is open, type the reading in millivolts and save. Repeat once to check."
         "<form method=post action=/vcal><input name=mv inputmode=numeric size=5 placeholder='e.g. 3952'> mV "
         "<button>Calibrate</button></form>",
-        mv, batt_percent(mv), sc / 1000, sc % 1000, pin);
+        mv, batt_percent(mv), sc / 1000, sc % 1000, VBAT_SCALE_MILLI / 1000, VBAT_SCALE_MILLI % 1000, pin);
+#ifdef BOARD_REVB
+    char chg[96];
+    revb_charge_text(chg, sizeof chg);
+    n = add(html, n, cap, "<p>%s", chg);
+#endif
     n = add(html, n, cap,
         "<h2>Hold-up supercap</h2><p>Tick only if the hold-up of hardware/holdup/README.md is fitted. "
         "With it, losing the battery draws NO DATA, POWER LOST before the screen freezes. Without the "

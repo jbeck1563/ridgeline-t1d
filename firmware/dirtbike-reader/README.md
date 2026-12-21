@@ -31,6 +31,8 @@ pio device monitor                # logs, 115200 baud
 
 `sdkconfig.defaults` turns on what ESP-IDF leaves off: `CONFIG_MBEDTLS_ECJPAKE_C`, `CONFIG_MBEDTLS_HKDF_C`, NimBLE bond persistence, MTU 185, the watchdogs, brown-out detection at 2.67 V, a core dump partition, power management with BLE modem sleep on the main crystal (automatic light sleep is off until M6), and a fixed BLE TX power of +9 dBm. Delete `sdkconfig.e290` after changing `sdkconfig.defaults` so the change takes effect.
 
+**Rev B board** ([hardware/rev-b](../../hardware/rev-b/README.md)): `pio run -e revb` (and `-t upload`). Same code with `BOARD_REVB` defined: the pin map in `src/board_revb.h`, 8 MB flash and no PSRAM (`sdkconfig.revb.defaults`), the MAX17048 fuel gauge (`src/fuelgauge.c`) for the battery voltage and percent, and `src/revb.c` for the charger status (STAT1/STAT2), the 5-45 C charge window through the charger's /CE, the TPL5010 watchdog (armed while riding, fed after each completed refresh) and the panel power switch (`src/epd.c` powers the SPI bus up and down with the panel). Delete `sdkconfig.revb` after changing either defaults file.
+
 Plain ESP-IDF works too: `idf.py set-target esp32s3 && idf.py build` (the `src/` folder is the main component).
 
 ## Simulator (Velxio)

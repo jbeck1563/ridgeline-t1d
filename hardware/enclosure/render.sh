@@ -5,7 +5,7 @@ set -euo pipefail
 dir=$(cd "$(dirname "$0")" && pwd)
 scad="$dir/enclosure.scad"
 oscad=${OPENSCAD:-openscad}
-mkdir -p "$dir/stl" "$dir/images"
+mkdir -p "$dir/stl" "$dir/stl/revb" "$dir/images"
 
 stl() { # name part [extra -D args...]
   local name=$1 part=$2; shift 2
@@ -40,4 +40,10 @@ png mount_adapter mount_adapter 0,0,0,55,0,30,0
 png amps_base amps_base 0,0,0,75,0,30,0
 png button_parts assembly 0,0,0,75,0,330,0 -D explode=12 -D tilt=0
 png pane_template pane_template 0,0,0,0,0,0,0
+# Rev B board (hardware/rev-b): the parts that differ, into stl/revb, and two previews
+for p in body lid visor button_plunger mount_adapter pane_template; do
+  "$oscad" -q -D "part=\"$p\"" -D 'board="revb"' -o "$dir/stl/revb/$p.stl" "$scad"
+done
+png revb_assembly assembly 0,0,0,65,0,210,0 -D explode=25 -D 'board="revb"'
+png revb_body body 0,0,0,50,0,25,0 -D 'board="revb"'
 echo "rendered into $dir/stl and $dir/images"

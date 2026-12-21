@@ -3,6 +3,9 @@
 #include <string.h>
 
 #include "board.h"
+#ifdef BOARD_REVB
+#include "revb.h"
+#endif
 #include "driver/temperature_sensor.h"
 #include "epd.h"
 #include "esp_log.h"
@@ -76,6 +79,10 @@ static void run(void *arg)
             full = true;
         }
         busy = false;
+#ifdef BOARD_REVB
+        if (ok) /* the hardware watchdog sees only completed refreshes */
+            revb_wdt_feed();
+#endif
         if (awake)
             esp_pm_lock_release(awake);
         shown = fb;

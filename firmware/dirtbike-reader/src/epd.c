@@ -37,6 +37,51 @@ static const uint8_t LUT_PARTIAL[153] = {
     0x22, 0x22, 0x22, 0x22, 0x22, 0x22, 0x00, 0x00, 0x00,
 };
 
+#ifdef BOARD_REVB
+/* Rev B switches the panel's supply (TPS22917). An unpowered SSD1680 is back-powered through its
+ * input clamps by any line left high, so the SPI bus exists only while the panel is on; off, every
+ * panel line is a GPIO driven low (CS and RST included). */
+#define PANEL_LINES (1ull << PIN_EPD_MOSI | 1ull << PIN_EPD_CLK | 1ull << PIN_EPD_CS | 1ull << PIN_EPD_DC | \
+                     1ull << PIN_EPD_RST)
+
+static void lines_low(void)
+{
+    gpio_config_t out = {.pin_bit_mask = PANEL_LINES, .mode = GPIO_MODE_OUTPUT};
+    gpio_config(&out);
+    for (int p = 0; p < 64; p++)
+        if (PANEL_LINES & (1ull << p))
+            gpio_set_level(p, 0);
+}
+
+static void bus_up(void)
+{
+    spi_bus_config_t bus = {.mosi_io_num = PIN_EPD_MOSI, .miso_io_num = -1, .sclk_io_num = PIN_EPD_CLK,
+                            .quadwp_io_num = -1, .quadhd_io_num = -1, .max_transfer_sz = ROW_BYTES * ROWS};
+    ESP_ERROR_CHECK(spi_bus_initialize(SPI2_HOST, &bus, SPI_DMA_CH_AUTO));
+    spi_device_interface_config_t dev = {.clock_speed_hz = 10 * 1000 * 1000, .mode = 0,
+                                         .spics_io_num = PIN_EPD_CS, .queue_size = 1};
+    ESP_ERROR_CHECK(spi_bus_add_device(SPI2_HOST, &dev, &spi));
+    gpio_set_level(PIN_EPD_RST, 1);
+}
+
+static void bus_down(void)
+{
+    spi_bus_remove_device(spi);
+    spi = NULL;
+    spi_bus_free(SPI2_HOST);
+    lines_low();
+}
+
+void epd_init(void)
+{
+    gpio_config_t out = {.pin_bit_mask = 1ull << PIN_VEXT, .mode = GPIO_MODE_OUTPUT};
+    gpio_config(&out);
+    gpio_set_level(PIN_VEXT, 0);
+    gpio_config_t in = {.pin_bit_mask = 1ull << PIN_EPD_BUSY, .mode = GPIO_MODE_INPUT};
+    gpio_config(&in);
+    lines_low();
+}
+#else
 void epd_init(void)
 {
     gpio_config_t out = {.pin_bit_mask = 1ull << PIN_EPD_DC | 1ull << PIN_EPD_RST | 1ull << PIN_VEXT,
@@ -52,6 +97,7 @@ void epd_init(void)
                                          .spics_io_num = PIN_EPD_CS, .queue_size = 1};
     ESP_ERROR_CHECK(spi_bus_add_device(SPI2_HOST, &dev, &spi));
 }
+#endif
 
 #ifdef SIM
 #include "soc/spi_struct.h"
@@ -148,6 +194,9 @@ bool epd_show(const fb_t *fb, const fb_t *prev, bool full)
 #endif
     gpio_set_level(PIN_VEXT, 1);
     vTaskDelay(pdMS_TO_TICKS(10));
+#ifdef BOARD_REVB
+    bus_up();
+#endif
     gpio_set_level(PIN_EPD_RST, 0);
     vTaskDelay(pdMS_TO_TICKS(10));
     gpio_set_level(PIN_EPD_RST, 1);
@@ -184,6 +233,9 @@ bool epd_show(const fb_t *fb, const fb_t *prev, bool full)
         CMD(0x10, 0x01); /* deep sleep */
     }
     vTaskDelay(pdMS_TO_TICKS(5));
+#ifdef BOARD_REVB
+    bus_down(); /* lines low before the supply goes */
+#endif
     gpio_set_level(PIN_VEXT, 0);
     return ok;
 }

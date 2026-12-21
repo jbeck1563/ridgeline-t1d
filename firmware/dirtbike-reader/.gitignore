@@ -5,4 +5,5 @@ sdkconfig
 sdkconfig.old
 sdkconfig.e290
 sdkconfig.e290-sim
+sdkconfig.revb
 e290-sim.bin

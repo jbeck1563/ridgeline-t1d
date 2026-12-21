@@ -4,6 +4,8 @@ When the battery drops out (a connector shaken loose, a crash, a dead cell), the
 
 DIY and at your own risk: this is a rework of a bought board. It does not change what the reader shows about glucose, and the pump and CGM alarms stay primary.
 
+The Rev B board ([../rev-b](../rev-b/README.md)) has this circuit on board; this page is for the Heltec build.
+
 Board: Heltec Vision Master E290, schematic V0.3.1. Reference designators below are from that schematic. Check them on your board before cutting anything.
 
 ## How the board is powered today
