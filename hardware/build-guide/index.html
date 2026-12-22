@@ -128,7 +128,7 @@
 <h3>Case and mounting (from <code>hardware/enclosure/README.md</code>)</h3>
 <div class="tablewrap"><table>
 <tr><th>Item</th><th>Qty</th><th>Notes</th></tr>
-<tr><td>Printed parts: <code>body.stl</code>, <code>lid.stl</code>, <code>mount_adapter.stl</code>, <code>amps_base.stl</code> (ASA or PETG, light colour); <code>button_boot_TPU.stl</code> (TPU 95A); <code>button_plunger.stl</code> (PETG); <code>pane_template.stl</code>; <code>visor.stl</code> x2 optional</td><td>1 each</td><td>In <code>hardware/enclosure/stl/</code>. Use <code>body_no_jack.stl</code> only if the jack has not arrived.</td></tr>
+<tr><td>Printed parts: <code>body.stl</code>, <code>lid.stl</code>, <code>usb_clamp.stl</code>, <code>mount_adapter.stl</code>, <code>amps_base.stl</code> (PETG HF, light colour); <code>button_boot_TPU.stl</code> (TPU 95A); <code>button_plunger.stl</code> (PETG HF); <code>pane_template.stl</code>; <code>visor.stl</code> x2 optional</td><td>1 each</td><td>In <code>hardware/enclosure/stl/</code>, each already in its print orientation (no supports). Use <code>body_no_jack.stl</code> only if the jack has not arrived.</td></tr>
 <tr><td>Polycarbonate sheet 3 mm, UV-stabilised or hard-coated</td><td>45 x 85 mm</td><td>Cut with the template, corners R2.</td></tr>
 <tr><td>Matte anti-glare screen-protector film</td><td>a few 34 x 72 mm</td><td>Tear-off layer.</td></tr>
 <tr><td>Adhesive ePTFE vent, IP67+, OD up to 12 mm, for a 3 mm hole</td><td>1</td><td></td></tr>
@@ -136,9 +136,8 @@
 <tr><td>Acrylic foam tape 0.8 mm (VHB type)</td><td>~300 mm</td><td>Pane and battery.</td></tr>
 <tr><td>Closed-cell EPDM sponge strip 30 x 3 mm</td><td>~340 mm</td><td>Gasket and board pads.</td></tr>
 <tr><td>M3 brass heat-set inserts, 4.0 mm hole x 5.7 mm</td><td>10</td><td>6 lid, 4 mount adapter.</td></tr>
-<tr><td>M3 x 14 socket head screws, stainless</td><td>6</td><td>Lid.</td></tr>
-<tr><td>M3 x 6 socket head screws, stainless</td><td>4</td><td>Mount adapter (M3 x 8 bottoms out).</td></tr>
-<tr><td>M5 x 30 bolt, M5 nyloc nut, 2 washers</td><td>1 set</td><td>Tilt pivot.</td></tr>
+<tr><td>M3 x 14 socket head screws, stainless</td><td>10</td><td>6 lid, 4 mount adapter: the only screw size in the case.</td></tr>
+<tr><td>M5 x 25 bolt, M5 nyloc nut, 1 washer</td><td>1 set</td><td>Tilt pivot.</td></tr>
 <tr><td>AMPS screws to the perch, M5 or #8-32, with washers</td><td>4</td><td>Thread unconfirmed on the perch <span class="confirm">CONFIRM</span>.</td></tr>
 <tr><td>Rubber grommets for a 3/8 in hole, 1/16 in groove, ~14 mm flange, metal sleeve</td><td>4</td><td></td></tr>
 <tr><td>Lanyard: 1.5–2 mm stainless cable with crimp loops, or 3 mm cord, ~250 mm</td><td>1</td><td></td></tr>
@@ -455,22 +454,23 @@
 <!-- ============================================================ ASSEMBLY -->
 <section id="assembly">
 <h2><span class="n">9</span> Assembly into the case</h2>
-<div class="note"><strong>Before you print:</strong> measure the board and jack with calipers and set the parameters in <code>hardware/enclosure/enclosure.scad</code> (table "Measure before you print" in the enclosure README), then run <code>render.sh</code> and <code>check.sh</code>. Print the pane template first to check the fit. Print settings: 0.4 mm nozzle, 0.2 mm layers, 4 perimeters, 5 top/bottom layers, 40 % gyroid, no supports.</div>
-<div class="note"><strong>Flash and test before closing the lid.</strong> Do <a href="#flash">section 10</a> and <a href="#firston">section 11</a> on the bench with the lid off, after step 8. The jack may not carry USB data, and the lid is meant to open only for service.</div>
+<div class="note"><strong>Before you print:</strong> measure the board and jack with calipers and set the parameters in <code>hardware/enclosure/enclosure.scad</code> (table "Measure before you print" in the enclosure README), then run <code>render.sh</code> and <code>check.sh</code>. Print the pane template first to check the fit. Print settings (Bambu Lab P1S, PETG HF, the 3MF files open the right way up): 0.4 mm nozzle, 0.2 mm layers, 4 walls, 5 top/bottom layers, 40 % gyroid, supports off; the enclosure README lists the print face of every part.</div>
+<div class="note"><strong>Flash and test before closing the lid.</strong> Do <a href="#flash">section 10</a> and <a href="#firston">section 11</a> on the bench with the lid off, after step 10. The jack may not carry USB data, and the lid is meant to open only for service.</div>
 <ol class="steps">
-  <li><b>Inserts.</b> Iron at about 220 °C (PETG) or 245 °C (ASA): press 6 M3 inserts into the body rim and 4 into the bosses under the floor. Square and flush.</li>
-  <li><b>USB-C jack.</b> From outside through the D-hole, sealing washer or O-ring on the outer face, dust-cap tether ring under the flange, nut tightened inside the counterbore. Route the <span style="color:var(--org)">FPC lead</span> along the end wall to the board end.</li>
+  <li><b>Inserts.</b> Iron at about 220 °C (PETG): press 6 M3 inserts into the body rim and 4 into the bosses under the floor. Square and flush.</li>
+  <li><b>USB-C jack.</b> From outside through the D-hole, its flat at the top, sealing washer or O-ring on the outer face, dust-cap tether ring under the flange, nut tightened inside the counterbore. Route the <span style="color:var(--org)">FPC lead</span> along the end wall to the board end.</li>
   <li><b>Vent.</b> Clean the outside of the bottom long wall around the 3 mm hole with isopropyl alcohol. Centre the vent over the hole and press 10 s.</li>
-  <li><b>Pane.</b> Cut the polycarbonate with the template. Foam tape around the window on the lip inside the lid's pocket, outside the window; press the pane in from inside. Optional silicone bead around its edge. Stick the two 3.3 x 2 mm EPDM pads on the pane's inner face at the USB end (1.2 mm from the short edge, 8.6 mm from each long edge).</li>
+  <li><b>Pane.</b> Cut the polycarbonate with the template. Foam tape around the window on the lip inside the lid's pocket, outside the window; press the pane in from inside. Optional silicone bead around its edge.</li>
   <li><b>Anti-glare film.</b> 33 x 71 mm, rounded corners, on the pane's outer face through the window.</li>
   <li><b>Gasket.</b> 3 mm EPDM strip into the lid groove, not stretched, glued in. Butt-join the ends with CA on a long side.</li>
-  <li><b>Battery.</b> <span style="color:var(--red)">Polarity checked</span> (section 5). Foam-tape the cell to the floor between the fences, against the FPC-end pillars, lead toward the USB end. Press the twisted lead into the floor clip with a 10–15 mm slack loop.</li>
-  <li><b>Board.</b> EPDM pad on each pillar top. Plug the <span style="color:var(--red)">battery lead</span> into JP1 and the <span style="color:var(--org)">jack's FPC plug</span> into the board's USB-C socket. Lower the board face up so the pegs go through the four mounting slots. Lock the battery plug with hot glue or silicone. Hold the display ribbon down with hot glue or Kapton.<br><b>Now flash and test (sections 10 and 11).</b></li>
+  <li><b>Button.</b> Before the board: plunger rod through the keyed hole from inside, pointed side up (it only fits paddle-up). TPU boot in the outside counterbore with a ring of silicone under its flange.</li>
   <li><b>Hold-up</b> <span class="opt">OPTIONAL</span>. Lay C1 (1.5 F) on its side in the hold-up bay (USB-end corner, button side), leads toward the board, and the perfboard flat on top of it; fix each with a strip of foam tape. See <a href="#holdup">section 6</a>.</li>
+  <li><b>Battery.</b> <span style="color:var(--red)">Polarity checked</span> (section 5). Foam-tape the cell to the floor between the fences, against the FPC-end pillars, lead toward the USB end. Press the twisted lead into the floor clip with a 10–15 mm slack loop.</li>
+  <li><b>Board.</b> EPDM pad on each pillar top. Plug the <span style="color:var(--red)">battery lead</span> into JP1 and the <span style="color:var(--org)">jack's FPC plug</span> into the board's USB-C socket. Lower the board face up; the chamfered pegs lead into the four mounting slots. Check that pressing the boot clicks the user button. Lock the battery plug with hot glue or silicone. Hold the display ribbon down with hot glue or Kapton.<br><b>Now flash and test (sections 10 and 11).</b></li>
+  <li><b>USB-end clamp.</b> Lay <code>usb_clamp</code> across the board's USB end, flat face up: the two peg tips in its slots, its end finger over the board's end at the antenna corner. The closed pane presses it onto the board's corners.</li>
   <li><b>Desiccant.</b> Sachet into the pocket in the USB-end corner on the antenna side.</li>
-  <li><b>Button.</b> Plunger into the square hole from inside, paddle toward the user button. TPU boot in the outside counterbore with a ring of silicone under its flange.</li>
   <li><b>Lid.</b> <code>USB END</code> mark at the jack end. Six M3 x 14 screws, a small drop of purple threadlocker on the tips only (keep it off the plastic and pane). Tighten in a cross pattern until the lid lands on the rim. Do not overtighten.</li>
-  <li><b>Mount.</b> Adapter under the body with four M3 x 6. Grommets into the AMPS base, base to the perch, adapter tongue between the ears on the M5 bolt, set the tilt (15° steps), tighten the nyloc. Paint-mark the nut and the ear.</li>
+  <li><b>Mount.</b> Adapter under the body with four M3 x 14 (heads on the adapter's underside). Grommets into the AMPS base, base to the perch. Nyloc nut into the base's hex trap, adapter tongue between the ears, M5 x 25 bolt with a washer under its head; set the tilt (stepless friction joint) and tighten until it holds over bumps. Paint-mark the nut and the ear.</li>
   <li><b>Lanyard</b> through the adapter lug and round the handlebar, with slack for the tilt.</li>
   <li><b>Visor</b> <span class="opt">OPTIONAL</span>. Clip segments onto the top long edge between screw lobes.</li>
 </ol>

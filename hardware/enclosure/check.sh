@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Interference test: every pair below must not overlap (OpenSCAD reports an empty object).
-# Both board variants (E290 and Rev B). Then a print test: the exported lid and visor STLs of both variants
-# (stl/ and stl/revb/) must have no overhang that needs support.
+# Both board variants (E290 and Rev B), and the tilt joint over its range. Then a print test: every exported
+# STL of both variants (stl/ and stl/revb/), as exported, must print without support (overhang.py).
 # Usage: hardware/enclosure/check.sh   (OPENSCAD=/path/to/openscad to override)
 set -euo pipefail
 dir=$(cd "$(dirname "$0")" && pwd)
@@ -38,18 +38,37 @@ for variant in e290 revb; do
   check "desiccant vs USB jack"     'intersection() { desiccant(); usb_jack(); }'
   check "visor vs body"             'visor_preload = -0.1; intersection() { body(); place_visors(); }'
   check "visor vs lid"              'visor_preload = -0.1; intersection() { translate([0, 0, body_h]) lid(); place_visors(); }'
+  check "visor vs lid screw heads"  'visor_preload = -0.1; intersection() { lid_screws(); place_visors(); }'
+  check "pane vs lid"               'intersection() { translate([0, 0, body_h]) lid(); pane(); }'
+  check "pane vs board"             'intersection() { pane(); board_envelope(); }'
+  check "lid screws vs body"        'intersection() { body(); lid_screws(); } // the tips must not bottom out'
+  check "lid screws vs lid"         'intersection() { translate([0, 0, body_h]) lid(); lid_screws(); }'
+  check "adapter screws vs body"    'intersection() { body(); adapter_screws(); }'
+  check "adapter screws vs adapter" 'intersection() { mount_adapter(); translate([0, 0, -0.01]) adapter_screws(); } // heads sit on the plate'
+  for t in -30 0 15 30 45 55; do # at 60 degrees the body meets the base plate
+    check "AMPS base vs case at tilt $t" "intersection() { place_amps_base(); tilted($t) { body(); mount_adapter(); adapter_screws(); } }"
+  done
   if [ "$variant" = e290 ]; then # Rev B has no USB-end pads (the lid clamps its corners) and no hold-up bay (C1 is on the board)
-    check "USB-end pads vs body"      'intersection() { body(); usb_pads(); }'
-    check "USB-end pads vs board"     'intersection() { usb_pads(); board_envelope(); }'
-    check "USB-end pads vs lid"       'intersection() { translate([0, 0, body_h]) lid(); usb_pads(); }'
+    check "USB-end clamp vs body"     'intersection() { body(); usb_clamp(); }'
+    check "USB-end clamp vs board"    'intersection() { translate([0, 0, 0.01]) usb_clamp(); board_envelope(); } // its feet sit on the PCB'
+    check "USB-end clamp vs lid"      'intersection() { translate([0, 0, body_h]) lid(); usb_clamp(); }'
+    check "USB-end clamp vs pane"     'intersection() { translate([0, 0, -0.01]) usb_clamp(); pane(); } // the pane sits on it'
+    check "USB-end clamp vs USB jack" 'intersection() { usb_clamp(); usb_jack(); }'
+    check "USB-end clamp vs hold-up"  'intersection() { usb_clamp(); holdup_bay(); }'
+    check "USB-end clamp vs desiccant" 'intersection() { usb_clamp(); desiccant(); }'
     check "hold-up bay vs body"       'intersection() { body(); holdup_bay(); }'
     check "hold-up bay vs board"      'intersection() { holdup_bay(); board_envelope(); }'
     check "hold-up bay vs USB jack"   'intersection() { holdup_bay(); usb_jack(); }'
+    # and it must touch: lowered 0.02 it meets the board, raised 0.02 it meets the pane
+    for t in 'translate([0, 0, -0.02]) usb_clamp(); board_envelope();' 'translate([0, 0, 0.02]) usb_clamp(); pane();'; do
+      if empty "$(run "intersection() { $t }")"; then echo "FAIL  $variant  USB-end clamp does not reach: $t"; fail=1
+      else echo "ok    $variant  USB-end clamp reaches: $t"; fi
+    done
   else # the lid must still clamp the board: lowered 0.02, it meets the board's corners
     if empty "$(run 'intersection() { translate([0, 0, body_h - 0.01]) lid(); translate([0, 0, 0.01]) board_envelope(); }')"; then
       echo "FAIL  $variant  lid does not reach the board corners"; fail=1
     else echo "ok    $variant  lid clamps the board corners"; fi
   fi
 done
-python3 "$dir/overhang.py" "$dir/stl/lid.stl" "$dir/stl/visor.stl" "$dir/stl/revb/lid.stl" "$dir/stl/revb/visor.stl" || fail=1
+python3 "$dir/overhang.py" "$dir"/stl/*.stl "$dir"/stl/revb/*.stl || fail=1
 exit $fail
