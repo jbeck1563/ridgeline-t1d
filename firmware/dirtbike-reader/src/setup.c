@@ -96,6 +96,8 @@ static esp_err_t page(httpd_req_t *req, const char *notice)
         "<h1>Dirt bike reader</h1>%s%s%s"
         "<h2>Pair with the pump</h2><ol><li>On the pump, open the Pair Device screen (Bluetooth settings)."
         "<li>Type the 6 digits it shows and press Pair.<li>Watch the reader's screen: it restarts and pairs.</ol>"
+        "<p><b>Note:</b> pressing Pair restarts the reader and turns its Wi-Fi off, so your phone disconnects from "
+        "this page at once. That is expected: follow the pairing on the reader's screen.</p>"
         "<form method=post action=/pair><input name=code inputmode=numeric pattern='[0-9]{6}' maxlength=6 "
         "required placeholder='6-digit code'><br><button>Pair</button></form>"
         "<h2>Units</h2><form method=post action=/units><label><input type=radio name=u value=mmol %s> mmol/L</label> "

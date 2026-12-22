@@ -198,7 +198,7 @@ static void test_safety(void)
             CHECK(!req_allowed(c, x->opcode));
         }
     }
-    CHECK(control_or_signed == 65); /* report section 6: 65 on CONTROL or signed */
+    CHECK(control_or_signed == 69); /* report section 6: 65 on CONTROL or signed at 6c3f824c; 79360d46 adds 4 */
     CHECK(insulin == 14);
     /* Every named denylist entry exists in PumpX2 and is rejected. */
     for (size_t d = 0; d < sizeof DENYLIST / sizeof DENYLIST[0]; d++) {

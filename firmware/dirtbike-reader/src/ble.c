@@ -89,6 +89,7 @@ static struct {
     bool have_code;
     /* discovery results (written by the host task before EV_DISC_DONE) */
     uint16_t svc_start, svc_end, h_val[CHR_COUNT], h_cccd[CHR_COUNT];
+    uint8_t props[CHR_COUNT]; /* GATT properties: the CCCD value follows them (notify or indicate) */
     uint16_t chr_vals[24]; /* every characteristic value handle in the service, to map CCCDs */
     int n_chr;
     int subscribe_next;
@@ -193,11 +194,21 @@ static int gap_cb(struct ble_gap_event *event, void *arg)
         e.conn = event->enc_change.conn_handle;
         post(&e);
         return 0;
+    case BLE_GAP_EVENT_PASSKEY_ACTION: /* the pump asks for an SMP method beyond Just Works */
+        ESP_LOGW(TAG, "smp: pump asks for passkey action %d", event->passkey.params.action);
+        return 0;
+    case BLE_GAP_EVENT_PARING_COMPLETE:
+        ESP_LOGI(TAG, "smp: pairing complete, status %d", event->pairing_complete.status);
+        return 0;
+    case BLE_GAP_EVENT_IDENTITY_RESOLVED:
+        ESP_LOGI(TAG, "smp: pump identity resolved");
+        return 0;
     case BLE_GAP_EVENT_NOTIFY_RX: {
         uint16_t n = OS_MBUF_PKTLEN(event->notify_rx.om);
         if (n > sizeof e.data)
             n = sizeof e.data;
         e.type = EV_NOTIFY;
+        e.status = event->notify_rx.indication;
         e.handle = event->notify_rx.attr_handle;
         e.len = n;
         os_mbuf_copydata(event->notify_rx.om, 0, n, e.data);
@@ -274,9 +285,14 @@ static int chr_cb(uint16_t conn, const struct ble_gatt_error *err, const struct 
     }
     if (S.n_chr < (int)(sizeof S.chr_vals / sizeof S.chr_vals[0]))
         S.chr_vals[S.n_chr++] = chr->val_handle;
+    char u[BLE_UUID_STR_LEN];
+    ESP_LOGI(TAG, "chr %s value handle %u properties 0x%02x", ble_uuid_to_str(&chr->uuid.u, u), chr->val_handle,
+             chr->properties);
     for (int c = 0; c < CHR_COUNT; c++)
-        if (used_chr(c) && ble_uuid_cmp(&chr->uuid.u, &CHR_UUID[c].u) == 0)
+        if (used_chr(c) && ble_uuid_cmp(&chr->uuid.u, &CHR_UUID[c].u) == 0) {
             S.h_val[c] = chr->val_handle;
+            S.props[c] = chr->properties;
+        }
     return 0;
 }
 
@@ -299,8 +315,9 @@ static int svc_cb(uint16_t conn, const struct ble_gatt_error *err, const struct 
 
 static int write_cb(uint16_t conn, const struct ble_gatt_error *err, struct ble_gatt_attr *attr, void *arg)
 {
-    (void)conn, (void)attr, (void)arg;
-    post_simple(EV_WRITE_DONE, err->status);
+    (void)conn, (void)arg;
+    ev_t e = {.type = EV_WRITE_DONE, .status = err->status, .handle = attr ? attr->handle : err->att_handle};
+    post(&e);
     return 0;
 }
 
@@ -354,6 +371,8 @@ static void tx_kick(void)
     typeof(S.txq[0]) *it = &S.txq[S.tx_head];
     S.tx_head = (S.tx_head + 1) % 24;
     S.tx_n--;
+    if (S.st != ST_READY) /* setup and login: every write is logged (header bytes only, never cargo) */
+        ESP_LOGI(TAG, "write h %u len %u hdr %02x %02x", it->h, it->len, it->d[0], it->len > 1 ? it->d[1] : 0);
     if (ble_gattc_write_flat(S.conn, it->h, it->d, it->len, write_cb, NULL) == 0)
         S.tx_busy = true;
     else
@@ -473,16 +492,26 @@ static void begin_session(int64_t now)
     set_state(ST_AUTH, 0);
 }
 
+/* CCCD value for a characteristic's properties: notifications when it has them, else indications. */
+static uint16_t cccd_value(uint8_t props)
+{
+    if (props & BLE_GATT_CHR_PROP_NOTIFY)
+        return 0x0001;
+    return props & BLE_GATT_CHR_PROP_INDICATE ? 0x0002 : 0;
+}
+
 static void subscribe_next(int64_t now)
 {
-    static const uint8_t on[2] = {0x01, 0x00};
     static const int order[] = {CHR_AUTHORIZATION, CHR_CURRENT_STATUS, CHR_QUALIFYING_EVENTS};
     if (S.subscribe_next >= 3) {
         begin_session(now);
         return;
     }
     int c = order[S.subscribe_next++];
-    if (tx_push(S.h_cccd[c], on, 2))
+    uint16_t v = cccd_value(S.props[c]);
+    uint8_t on[2] = {(uint8_t)v, (uint8_t)(v >> 8)};
+    ESP_LOGI(TAG, "subscribe h %u: cccd %u = 0x%04x", S.h_val[c], S.h_cccd[c], v);
+    if (!v || tx_push(S.h_cccd[c], on, 2))
         teardown(now, "subscribe failed");
 }
 
@@ -623,6 +652,7 @@ static void handle(const ev_t *e, int64_t now)
         S.conn = e->conn;
         memset(S.h_val, 0, sizeof S.h_val);
         memset(S.h_cccd, 0, sizeof S.h_cccd);
+        memset(S.props, 0, sizeof S.props);
         S.svc_start = S.svc_end = 0;
         S.n_chr = 0;
         if (ble_gattc_exchange_mtu(S.conn, mtu_cb, NULL)) /* request 185 (sdkconfig) */
@@ -660,6 +690,12 @@ static void handle(const ev_t *e, int64_t now)
             teardown(now, "encryption");
             return;
         }
+        {
+            struct ble_gap_conn_desc d;
+            if (ble_gap_conn_find(S.conn, &d) == 0)
+                ESP_LOGI(TAG, "link security: encrypted %u authenticated %u bonded %u key size %u",
+                         d.sec_state.encrypted, d.sec_state.authenticated, d.sec_state.bonded, d.sec_state.key_size);
+        }
         if (ble_gattc_disc_svc_by_uuid(S.conn, &SVC_UUID.u, svc_cb, NULL))
             teardown(now, "discovery");
         else
@@ -682,6 +718,8 @@ static void handle(const ev_t *e, int64_t now)
         S.tx_busy = false;
         if (S.conn == BLE_HS_CONN_HANDLE_NONE)
             return;
+        if (S.st != ST_READY || e->status) /* ATT errors are 0x100 + the ATT error code */
+            ESP_LOGI(TAG, "write h %u done: status 0x%x", e->handle, e->status);
         if (e->status) {
             teardown(now, "write failed");
             return;
@@ -690,7 +728,13 @@ static void handle(const ev_t *e, int64_t now)
             subscribe_next(now);
         tx_kick();
         return;
-    case EV_NOTIFY:
+    case EV_NOTIFY: {
+        bool known = false;
+        for (int c = 0; c < CHR_COUNT; c++)
+            known |= used_chr(c) && S.h_val[c] == e->handle;
+        if (S.st != ST_READY || !known) /* header bytes only: remaining, txId, opcode, txId, length */
+            ESP_LOGI(TAG, "%s h %u len %u in %s: %02x %02x %02x %02x %02x", e->status ? "indication" : "notify",
+                     e->handle, e->len, ST_NAME[S.st], e->data[0], e->data[1], e->data[2], e->data[3], e->data[4]);
         if (!S.sess_active || (S.st != ST_AUTH && S.st != ST_READY))
             return;
         for (int c = 0; c < CHR_COUNT; c++)
@@ -701,6 +745,7 @@ static void handle(const ev_t *e, int64_t now)
                     on_ready(now);
             }
         return;
+    }
     case EV_DISCONNECTED:
         ESP_LOGW(TAG, "disconnected, reason 0x%x", e->status);
         if (e->conn != S.conn)
