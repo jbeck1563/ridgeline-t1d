@@ -60,7 +60,7 @@ Design rounds, the numbers behind the design, and what is still open. Each round
 
 - Stock check of every BOM line on jlcpcb.com/partdetail (2026-12-22). Short at JLCPCB: J1 USB4105-GF-A (5), J2 JST S2B-PH-SM4-TB (0), J3 Hirose FH12-24S (0, pre-order), L1 TDK VLS3012HBX-1R5M (40). C1 is not at LCSC.
 - Changes: J3 footprint to `endo:FPC_0.5mm_24P_Hirose-FH12_XUNPU-FPC-05F_Dual` (`customlib.fpc_dual_footprint`): the Hirose land with each nail pad grown to 2.11 x 3.025 mm to also cover the XUNPU FPC-05F-24PH20 land. Signal pads unchanged, so the routed tracks stay; `sync_fields.py` swapped the footprint in place and refilled the pours. The other three take stocked alternates on their existing lands (J1 -120 stake variant, J2 XUNPU PH clone, L1 Sunlord SWPA3015S1R5MT, which L1's land was drawn for); `sourcing.JLC` lists them with the land and current checks, ORDERING.md the order.
-- New `gen/jlcpcb.py`: BOM and CPL in JLCPCB's upload formats (Basic equivalents for plain R and C, CPL rotation corrections per footprint, J3 centred on the XUNPU land), and a check against JLCPCB's PCB and assembly limits: all pass.
+- New `gen/jlcpcb.py`: BOM and CPL in JLCPCB's upload formats (Basic equivalents for plain R and C, CPL rotation corrections per LCSC part, from a check of JLCPCB's placement preview (ORDERING.md, Rotations in the CPL), J3 centred on the XUNPU land), and a check against JLCPCB's PCB and assembly limits: all pass.
 - ERC 0. DRC: 0 errors, 0 unconnected, parity 0; the same 4 warnings as round 5. Preflight: 0 FAIL, 6 WARN (unchanged).
 
 ### Preflight warnings accepted

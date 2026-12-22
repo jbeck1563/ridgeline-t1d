@@ -106,7 +106,7 @@ Make the files with the commands in [README.md](README.md#regenerate-the-design-
 1. **PCB.** Base material FR-4, Layers 2, Dimensions 100 x 37 mm (read from the Gerbers), PCB Qty 5, 10 or 100, Product type Industrial/Consumer electronics. Different design 1, Delivery format Single PCB. Thickness 1.6 mm, PCB color Green, Silkscreen White, Surface finish HASL (lead-free) or ENIG, Outer copper weight 1 oz. Via covering Tented. Leave the rest at the defaults (no castellated holes, no edge plating, no impedance control).
 2. **Assembly.** Turn PCB Assembly on. PCBA type Economic, Assembly side Top side, PCBA Qty the same as the PCB qty (or fewer). Tooling holes: Added by JLCPCB. Confirm parts placement: Yes ($0.45; an engineer checks the placement before production).
 3. **Files.** Upload the BOM and the CPL. On the parts page, check that all 36 lines match with no "part not found" and no "shortage". No line should be unchecked; C1 is not in the BOM on purpose.
-4. **Placement preview.** Check each part in the list under "Check in the preview" below. Rotate a part there if it is wrong. Then save to cart.
+4. **Placement preview.** Check each part in the list under "Check in the preview" below, U4 first (its rotation is the least certain). Rotate a part there if it is wrong, and fix `gen/jlcpcb.py` to match. Then save to cart.
 
 Board against JLCPCB's limits (`gen/jlcpcb.py`, from jlcpcb.com/capabilities, read 2026-12-22):
 
@@ -182,21 +182,30 @@ The plain resistors and capacitors go as JLCPCB Basic parts where one exists, wi
 | U8 | USBLC6-2SC6 | C7519 | USBLC6-2SC6 | Extended | 36,803 |
 ### Rotations in the CPL
 
-JLCPCB places each part on its own EasyEDA footprint, whose zero rotation is not always KiCad's. `gen/jlcpcb.py` adds these corrections to KiCad's rotation. Source "db" is the community table of KiCad-to-JLCPCB offsets ([JLCKicadTools `cpl_rotations_db.csv`](https://github.com/matthewlai/JLCKicadTools)). "Family" means the package is not in the table, and the value is taken from the table's rows for the same package family.
+JLCPCB places each part on its own EasyEDA footprint, whose zero rotation is not always KiCad's. `gen/jlcpcb.py` adds these corrections to KiCad's rotation. JLCPCB's CPL rotation is counter-clockwise positive, viewed from the top ([JLCPCB, Pick & Place File](https://jlcpcb.com/help/article/pick-place-file-for-pcb-assembly), read 2026-12-22), so a 90 degree clockwise turn in the preview is -90 in the CPL.
 
-| Footprint | Parts | Added | Source |
-|---|---|---|---|
-| SOT-23, SOT-23-6 | Q1, Q2, Q3, U6, U7, U8 | -90 | db `^SOT-23` |
-| SOT-363 (SC-70-6) | U5 | +180 | db `^SOT-363` |
-| SOT-323 (SC-70) | Q4 | -90 | family: three pins laid out as SOT-23 |
-| WSON-10, Texas DLH WSON-10, TDFN-8 | U4, U2, U3 | +270 | family: the db gives 270 for DFN, VSON-8, USON-10 and UDFN-10 |
-| everything else | | 0 | none in the db. J2 is the XUNPU clone, drawn pins-first like KiCad's land, so the db's 180 for JST's own PH footprint does not apply |
+The values below come from the captain's check of the JLCPCB placement preview on 2026-12-22: each part's pin 1 dot on the silk pin 1 mark, the pins on the board's land. They replace the first values, taken from the community table ([JLCKicadTools `cpl_rotations_db.csv`](https://github.com/matthewlai/JLCKicadTools)), which were wrong for 8 parts. The correction follows the LCSC part's JLCPCB footprint, not the KiCad package: U6, U7 and U8 are all SOT-23-6, but U8 needs a different turn.
+
+| Parts | LCSC | Footprint | Added | CPL | Change from the first upload |
+|---|---|---|---|---|---|
+| Q1 | C144153 | SOT-23 | +180 | 180 | turned 90 clockwise (-90 added before) |
+| Q2, Q3 | C282405 | SOT-23 | +180 | 180 | turned 90 clockwise (-90 added before) |
+| Q4 | C469327 | SOT-323 (SC-70) | +180 | 180 | turned 90 clockwise (-90 added before) |
+| U6 | C473912 | SOT-23-6 | +180 | 180 | turned 90 clockwise (-90 added before) |
+| U7 | C2681320 | SOT-23-6 | +180 | 180 | turned 90 clockwise (-90 added before) |
+| U5 | C2869734 | SOT-363 (SC-70-6) | +270 | 270 | turned 90 counter-clockwise (+180 added before) |
+| U4 | C15516 | WSON-10 | +90 | 90 | turned 180 (+270 added before). Less certain: the captain recalls two 90 degree counter-clockwise turns |
+| U8 | C7519 | SOT-23-6 | +270 (-90) | 0 | none |
+| U2, U3 | C19725033, C2682616 | Texas DLH WSON-10, TDFN-8 | +270 | 270 | none |
+| everything else | | | 0 | | none. J2 is the XUNPU clone, drawn pins-first like KiCad's land |
+
+`gen/jlcpcb.py` stops if a CPL value of Q1 to Q4 or U2 to U8 differs from this table, so a changed table or a moved part needs a new preview check. A part not in the table gets the footprint-family value from the community table, unchecked.
 
 J3's CPL position is the middle of the XUNPU land (the Makerfabs CPL gives the Hirose body centre), 1.85 mm further from the board edge. The other centres are the body centres from `pcb-preflight fab`.
 
 #### Check in the preview
 
-None of these corrections could be checked against JLCPCB's own preview: that needs an upload, which this order prepares but does not make. Check these parts in the placement preview before saving the order:
+The values above passed one preview check, but check again on each upload before saving the order. **Check U4 first: its value comes from a less certain recollection.**
 
 - **U2, U3, U4, U5, U6, U7, U8** and **D1 to D5**: a part turned by 180 degrees still lands on its pads, so only the pin 1 dot (or the diode's cathode band) shows the error. Pin 1 must be on the pad that KiCad marks pin 1. For D1 to D5 the cathode band must be on pad 1 (the cathode, marked on the silk).
 - **Q1 to Q4**: the single pin must be on the single pad.
