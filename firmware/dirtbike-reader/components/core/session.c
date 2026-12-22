@@ -46,6 +46,9 @@ int session_start(session_t *s, const session_io_t *io, pump_data_t *data, const
 {
     memset(s, 0, sizeof *s);
     s->io = *io;
+    s->txid = io->first_txid;
+    for (unsigned t = 0; t < io->first_txid; t++) /* the caller's own: a late reply to one is not another app */
+        s->sent_map[t >> 5] |= 1u << (t & 31);
     s->data = data;
     for (int i = 0; i < CHR_COUNT; i++)
         reasm_reset(&s->reasm[i]);

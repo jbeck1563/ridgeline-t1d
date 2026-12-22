@@ -32,6 +32,7 @@ typedef struct {
     void *u;
     rng_fn rng;
     void *rng_ctx;
+    uint8_t first_txid; /* txIds the caller already used on this connection come before it */
 } session_io_t;
 
 enum sess_result {

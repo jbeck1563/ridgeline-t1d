@@ -73,9 +73,10 @@ static void post_simple(uint8_t type, int status)
 
 /* ---- state ---- */
 enum st { ST_WAIT_SYNC, ST_IDLE, ST_BACKOFF, ST_SCAN, ST_CONNECTING, ST_MTU, ST_SECURE, ST_DISCOVER, ST_SUBSCRIBE,
-          ST_AUTH, ST_READY, ST_TERMINATING };
+          ST_PROBE, ST_AUTH, ST_READY, ST_TERMINATING };
 static const char *const ST_NAME[] = {"WAIT_SYNC", "IDLE", "BACKOFF", "SCAN", "CONNECTING", "MTU", "SECURE",
-                                      "DISCOVER", "SUBSCRIBE", "AUTH", "READY", "TERMINATING"};
+                                      "DISCOVER", "SUBSCRIBE", "PROBE", "AUTH", "READY", "TERMINATING"};
+#define PROBE_MS 1500 /* pre-login ApiVersion probe: wait this long for any reply, then log in anyway */
 
 static struct {
     enum st st;
@@ -168,8 +169,13 @@ static int gap_cb(struct ble_gap_event *event, void *arg)
     switch (event->type) {
     case BLE_GAP_EVENT_DISC:
         if (adv_matches(&event->disc)) {
+            struct ble_hs_adv_fields f;
             e.type = EV_ADV;
             e.addr = event->disc.addr;
+            if (ble_hs_adv_parse_fields(&f, event->disc.data, event->disc.length_data) == 0 && f.mfg_data) {
+                e.len = f.mfg_data_len < 8 ? f.mfg_data_len : 8; /* company id + pump ready state */
+                memcpy(e.data, f.mfg_data, e.len);
+            }
             post(&e);
         }
         return 0;
@@ -447,7 +453,7 @@ static void link_lost(int64_t now)
         S.link_up = false;
         S.link_down_since = now;
     }
-    if (S.st == ST_AUTH || S.st == ST_SECURE || S.st == ST_SUBSCRIBE)
+    if (S.st == ST_AUTH || S.st == ST_SECURE || S.st == ST_SUBSCRIBE || S.st == ST_PROBE)
         S.auth_fail_consec++;
     if (S.have_secret && S.auth_fail_consec >= AUTH_FAIL_PROBLEM && S.problem == LP_NONE)
         S.problem = LP_PAIRING_PROBLEM;
@@ -477,7 +483,7 @@ static void teardown(int64_t now, const char *why)
 
 static void begin_session(int64_t now)
 {
-    session_io_t io = {io_write, io_qe_clear, io_log, NULL, io_rng, NULL};
+    session_io_t io = {io_write, io_qe_clear, io_log, NULL, io_rng, NULL, 1}; /* txId 0 went to the probe */
     /* 240 MHz for every login, not only code pairing: rounds 3 and 4 at 40-80 MHz are unmeasured
      * against the 5 s step timeout (moonshot section 3, BLE), and a fast reconnect is worth a few
      * seconds of current. Released at on_ready or on link loss. */
@@ -500,11 +506,23 @@ static uint16_t cccd_value(uint8_t props)
     return props & BLE_GATT_CHR_PROP_INDICATE ? 0x0002 : 0;
 }
 
+/* Diagnostic: one read-only ApiVersionRequest (CURRENT_STATUS, allowlisted) before the login, txId 0.
+ * A reply proves the pump answers this central at all; silence on both points at the pump refusing it. */
+static void start_probe(int64_t now)
+{
+    packets_t p;
+    if (req_encode(REQ_API_VERSION, 0, NULL, 0, &p) || io_write(NULL, &p)) {
+        begin_session(now);
+        return;
+    }
+    set_state(ST_PROBE, now + PROBE_MS);
+}
+
 static void subscribe_next(int64_t now)
 {
     static const int order[] = {CHR_AUTHORIZATION, CHR_CURRENT_STATUS, CHR_QUALIFYING_EVENTS};
     if (S.subscribe_next >= 3) {
-        begin_session(now);
+        start_probe(now);
         return;
     }
     int c = order[S.subscribe_next++];
@@ -630,6 +648,9 @@ static void handle(const ev_t *e, int64_t now)
                 return;
             }
         }
+        if (e->len)
+            ESP_LOGI(TAG, "pump advert manufacturer data (%u): %02x %02x %02x %02x %02x %02x", e->len, e->data[0],
+                     e->data[1], e->data[2], e->data[3], e->data[4], e->data[5]);
         if (S.have_code)
             S.pairing_step = "CONNECTING";
         set_state(ST_CONNECTING, now + CONNECT_TIMEOUT_MS + 1000);
@@ -744,6 +765,10 @@ static void handle(const ev_t *e, int64_t now)
         if (S.st != ST_READY || !known) /* header bytes only: remaining, txId, opcode, txId, length */
             ESP_LOGI(TAG, "%s h %u len %u in %s: %02x %02x %02x %02x %02x", e->status ? "indication" : "notify",
                      e->handle, e->len, ST_NAME[S.st], e->data[0], e->data[1], e->data[2], e->data[3], e->data[4]);
+        if (S.st == ST_PROBE && known && e->handle == S.h_val[CHR_CURRENT_STATUS]) {
+            begin_session(now); /* the probe's reply is in the log above; the session ignores it */
+            return;
+        }
         if (!S.sess_active || (S.st != ST_AUTH && S.st != ST_READY))
             return;
         for (int c = 0; c < CHR_COUNT; c++)
@@ -770,6 +795,7 @@ static void supervise(int64_t now)
         switch (S.st) {
         case ST_BACKOFF: start_scan(now); break;
         case ST_TERMINATING: link_lost(now); break; /* never got the disconnect event */
+        case ST_PROBE: ESP_LOGW(TAG, "probe: no ApiVersion reply"); begin_session(now); break;
         case ST_WAIT_SYNC: /* the controller never synced: only a restart helps */
             ESP_LOGE(TAG, "no BLE host sync: restart");
             stop_screen("NO DATA", "RESTARTING", NULL);
