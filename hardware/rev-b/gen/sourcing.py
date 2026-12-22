@@ -61,16 +61,38 @@ s('MBR0530T1G', '863-MBR0530T1G', 'C82046', 'Extended', why='Schottky (brand par
 s('NCP15XH103F03RC', '81-NCP15XH103F03RC', 'C77131', 'Extended', why='NTC: the firmware table is for this B-value')
 s('SKRTLAE010', '688-SKRTLA', 'C110293', 'Extended', why='side-push switch the case button presses', height=None)
 s('FH12-24S-0.5SH(55)', '798-FH12-24S-0.5SH55', 'C202112', 'Extended',
-  why='panel FPC connector (mates the GDEY029T94 tail); out of stock at JLC: consign')
-s('S2B-PH-SM4-TB(LF)(SN)', '306-S2BPHSM4TBLFSN', 'C295747', 'Extended', why='battery socket (mates the pack plug)',
+  why='panel FPC connector (mates the GDEY029T94 tail); JLCPCB had 0: it places the XUNPU part on J3\'s dual land (JLC below)')
+s('S2B-PH-SM4-TB(LF)(SN)', '306-S2BPHSM4TBLFSN', 'C295747', 'Extended',
+  why='battery socket (mates the pack plug); JLCPCB had 0: it places the XUNPU PH clone (JLC below)',
   height=6.0)
 s('USB4105-GF-A', '640-USB4105-GF-A', 'C3020560', 'Extended',
-  why='USB-C receptacle at Mouser; LCSC had 3 (pre-order): consign or let the assembler source it', height=3.3)
+  why='USB-C receptacle at Mouser; JLCPCB had 5: it places the -120 stake variant (JLC below)', height=3.3)
 s('VLS3012HBX-1R5M', '810-VLS3012HBX-1R5M', 'C307871', 'Extended',
-  why='1.5 uH, Isat 4.4 A, 67 mOhm; LCSC stock was 0: consign or let the assembler source it')
+  why='1.5 uH, Isat 4.4 A, 67 mOhm; JLCPCB had 40: it places the Sunlord SWPA3015S1R5MT (JLC below)')
 s('SWPA5040S470MT', '', 'C86617', 'Extended',
   alt='SRN5040-470M (652-SRN5040-470M), Bourns 47 uH 0.9 A 5040: check its land against the 1.4 x 4.2 mm pads first',
   why='panel boost inductor from the panel reference; Sunlord is only at LCSC', height=4.0)
 s('PHV-5R4V155-R', '504-PHV-5R4V155-R', '', 'none',
   why='1.5 F hold-up supercap, leaded: not at LCSC; consign or hand-solder', height=9.0)
 s('TC2030-NL', '', '', 'none', why='footprint only (Tag-Connect pads, nothing fitted)')
+
+# JLCPCB assembly (jlcpcb.py): where JLCPCB cannot place the exact MPN from stock, the LCSC part it places instead.
+# Checked on jlcpcb.com/partdetail on 2026-12-22 (stock at JLCPCB in brackets; the exact part first):
+#   (LCSC PN, MPN placed, why it fits)
+JLC = {
+    'USB4105-GF-A': ('C5184243', 'USB4105-GF-A-120',
+                     'GCT USB4105-GF-A with the 1.20 mm shell stake (blank = 0.95 mm, GCT ordering grid): same land and '
+                     'contacts. C3020560 had 5 (pre-order 23 days), C5184243 3,958'),
+    'S2B-PH-SM4-TB(LF)(SN)': ('C3029440', 'WAFER-PH2.0-2PWB',
+                              'XUNPU JST-PH SMD right-angle header, mates the same PH plug. Land per its drawing: pads '
+                              '1.0 x 3.5 at 2.0 mm, nails 1.5 x 3.5 centred 3.35 mm out and 5.70 mm back (J2 land: '
+                              '1.5 x 3.4, 3.35, 5.75). JST C295747 had 0, C3029440 252,178'),
+    'FH12-24S-0.5SH(55)': ('C2856805', 'FPC-05F-24PH20',
+                           'XUNPU 24-pin 0.5 mm bottom-contact flip-lock FPC, 2.0 mm high: J3 is a dual land '
+                           '(customlib.fpc_dual_footprint) that takes it or the Hirose. Hirose C202112 had 0, '
+                           'C2856805 51,214'),
+    'VLS3012HBX-1R5M': ('C83434', 'SWPA3015S1R5MT',
+                        'Sunlord 1.5 uH, the part L1\'s land (L_Sunlord_SWPA3015S) is drawn for. Isat 2.30 A min, '
+                        'DCR 65 mOhm max (Sunlord SWPA3015S data sheet); the TPS63031 needs 1.71 A (1.3 A max average '
+                        'switch limit + 0.12 A half ripple at 1.8 V in, + 20 % per TI). TDK C307871 had 40, C83434 12,124'),
+}

@@ -1,4 +1,5 @@
 """Project symbols and footprints that KiCad 9's libraries lack (from the manufacturers' data sheets)."""
+import re
 import uuid
 
 NS = uuid.NAMESPACE_URL
@@ -78,3 +79,29 @@ def supercap_footprint():
             f'(property "Value" "PHV-5R4V155-R" (at {(x0 + x1) / 2:.2f} {yc:.2f} 0) (layer "F.Fab") (uuid "{U("scval")}") '
             f'(effects (font (size 1 1) (thickness 0.15)))) '
             f'(attr through_hole) ' + ' '.join(gfx) + ' ' + ' '.join(pads) + ')')
+
+
+FPC_DUAL = 'FPC_0.5mm_24P_Hirose-FH12_XUNPU-FPC-05F_Dual'
+
+
+def fpc_dual_footprint(fpdir='/usr/share/kicad/footprints'):
+    """KiCad's Hirose FH12-24S-0.5SH land with each fitting-nail pad grown to also cover the XUNPU FPC-05F-24PH20
+    land (LCSC C2856805, stocked at JLCPCB). Signal pads are FH12's (0.3 x 1.3 at 0.5 mm, XUNPU asks 0.3 x 1.25),
+    so the routed board keeps its tracks. Nail pads, footprint frame (pin row at y = -1.85, nails towards +y):
+      FH12 (Hirose drawing): 1.8 x 2.2 at x +-7.65, y 1.4         -> x 6.75..8.55, y 0.30..2.50
+      XUNPU (drawing FPC-05F-NPH20): 2.0 x 2.5, outer edge 2.69 beyond pin 1/24, 0.70 below the signal pads
+                                                                   -> x 6.44..8.44, y -0.525..1.975
+      union: x 6.44..8.55, y -0.525..2.50 -> 2.11 x 3.025 at x +-7.495, y 0.9875"""
+    src = open(f'{fpdir}/Connector_FFC-FPC.pretty/Hirose_FH12-24S-0.5SH_1x24-1MP_P0.50mm_Horizontal.kicad_mod').read()
+    src = src.replace('"Hirose_FH12-24S-0.5SH_1x24-1MP_P0.50mm_Horizontal"', f'"{FPC_DUAL}"')
+    src = re.sub(r'\(descr "[^"]*"\)', '(descr "24-pin 0.5 mm bottom-contact FPC connector, dual land: Hirose FH12-24S-0.5SH(55) '
+                 'or XUNPU FPC-05F-24PH20 (nail pads cover both data sheet lands; signal pads as FH12)")', src)
+    n = src.count('(pad "MP"')
+    assert n == 2, n
+    for x in ('-7.65', '7.65'):
+        old = f'(pad "MP" smd rect\n\t\t(at {x} 1.4)\n\t\t(size 1.8 2.2)'
+        assert old in src, old
+        src = src.replace(old, f'(pad "MP" smd rect\n\t\t(at {float(x) / 7.65 * 7.495:g} 0.9875)\n\t\t(size 2.11 3.025)')
+    # silk beside each nail stops 0.2 mm short of the grown pad
+    assert src.count('(end -7.65 0.04)') == 1 and src.count('(end 7.65 0.04)') == 1
+    return src.replace('(end -7.65 0.04)', '(end -7.65 -0.73)').replace('(end 7.65 0.04)', '(end 7.65 -0.73)')

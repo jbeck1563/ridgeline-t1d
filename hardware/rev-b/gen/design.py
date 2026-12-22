@@ -190,10 +190,11 @@ fpc = {'1': None, '2': 'EPD_GDR', '3': 'EPD_RESE', '4': None, '5': 'EPD_VSH2', '
        '9': 'EPD_BUSY', '10': 'EPD_RST', '11': 'EPD_DC', '12': 'EPD_CS', '13': 'EPD_SCK', '14': 'EPD_MOSI',
        '15': 'EPD_VCC', '16': 'EPD_VCC', '17': G, '18': 'EPD_VDD', '19': None, '20': 'EPD_VSH1', '21': 'EPD_VGH',
        '22': 'EPD_VSL', '23': 'EPD_VGL', '24': 'EPD_VCOM'}
-P('J3', 'Connector_Generic:Conn_01x24', 'FH12-24S-0.5SH(55)', 'Connector_FFC-FPC:Hirose_FH12-24S-0.5SH_1x24-1MP_P0.50mm_Horizontal',
+P('J3', 'Connector_Generic:Conn_01x24', 'FH12-24S-0.5SH(55)', 'endo:FPC_0.5mm_24P_Hirose-FH12_XUNPU-FPC-05F_Dual',
   {k: v for k, v in fpc.items() if v}, mpn='FH12-24S-0.5SH(55)', mfr='Hirose', group='epd', nosub=True,
   nc=[k for k, v in fpc.items() if not v],
-  desc='Panel FPC 24p 0.5 mm, bottom contact: Good Display GDEY029T94 (1 NC, 4 NC, 6-7 TSCL/TSDA, 19 VPP open)')
+  desc='Panel FPC 24p 0.5 mm, bottom contact: Good Display GDEY029T94 (1 NC, 4 NC, 6-7 TSCL/TSDA, 19 VPP open); '
+       'dual land, also takes the XUNPU FPC-05F-24PH20')
 
 # ---------------- Test points (pads only) ----------------
 for i, n in enumerate(['VBAT', 'VSYS', 'VHOLD', V3, G, 'VCAP', 'EPD_VCC', 'CHG_TS']):
