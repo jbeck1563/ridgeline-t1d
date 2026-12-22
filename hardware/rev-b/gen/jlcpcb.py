@@ -10,7 +10,9 @@ stocked alternate in sourcing.JLC. A plain resistor or capacitor goes as its JLC
 one (no Extended loading fee). C1 (leaded supercap, not at LCSC) is left out: it is hand-fitted (ORDERING.md).
 
 Rotation: JLCPCB places each LCSC part on its own EasyEDA footprint, whose zero orientation is not always KiCad's.
-ROT below adds the correction per KiCad footprint; each row says where the number comes from.
+LCSC_ROT adds the correction per LCSC part, checked in JLCPCB's placement preview; ROT, per KiCad footprint, covers
+only parts not in LCSC_ROT. JLCPCB's CPL rotation is counter-clockwise positive, viewed from the top
+(jlcpcb.com/help/article/pick-place-file-for-pcb-assembly). VERIFIED_CPL pins the CPL values the preview check passed.
 """
 import csv
 import json
@@ -40,8 +42,30 @@ ROT = [
     (r'WSON-10|TDFN-8', 270, 'family: db gives 270 for DFN-, VSON-8, USON-10, UDFN-10'),
 ]
 
+# LCSC PN -> (degrees added to KiCad's rotation, parts). From the captain's check of the JLCPCB placement preview,
+# 2026-12-22: each part's pin 1 dot on the silk pin 1 mark. The two footprints sharing SOT-23-6 differ (C7519 -90,
+# C473912 and C2681320 180), so the correction follows the LCSC part, not the KiCad package.
+LCSC_ROT = {
+    'C144153': (180, 'Q1'),
+    'C282405': (180, 'Q2, Q3'),
+    'C469327': (180, 'Q4'),
+    'C19725033': (270, 'U2'),
+    'C2682616': (270, 'U3'),
+    'C15516': (90, 'U4: less certain, check it on the next upload'),
+    'C2869734': (270, 'U5'),
+    'C473912': (180, 'U6'),
+    'C2681320': (180, 'U7'),
+    'C7519': (270, 'U8'),
+}
 
-def rotation(fp_name):
+# CPL rotations that passed the 2026-12-22 preview check. A change here needs a new preview check.
+VERIFIED_CPL = {'Q1': 180, 'Q2': 180, 'Q3': 180, 'Q4': 180, 'U2': 270, 'U3': 270, 'U4': 90, 'U5': 270, 'U6': 180,
+                'U7': 180, 'U8': 0}
+
+
+def rotation(fp_name, lcsc=None):
+    if lcsc in LCSC_ROT:
+        return LCSC_ROT[lcsc][0]
     for pat, deg, _ in ROT:
         if re.search(pat, fp_name):
             return deg
@@ -100,7 +124,8 @@ def write_cpl(parts, fab_cpl, board, path):
             r = rows[ref]
             assert r['Layer'] == 'Top', ref
             x, y = (j3 if ref == 'J3' else (float(r['Mid X(mm)']), float(r['Mid Y(mm)'])))
-            rot = (float(r['Rotation']) + rotation(parts[ref][1])) % 360
+            rot = (float(r['Rotation']) + rotation(*parts[ref][1:])) % 360
+            assert VERIFIED_CPL.get(ref, rot) == rot, f'{ref}: {rot:g}, preview-checked {VERIFIED_CPL[ref]}'
             w.writerow([ref, f'{x:.4f}mm', f'{y:.4f}mm', 'Top', f'{rot:g}'])
 
 
@@ -147,9 +172,9 @@ def main(fab, out):
     write_cpl(parts, os.path.join(fab, NAME + '-cpl.csv'), board, os.path.join(out, NAME + '-jlcpcb-cpl.csv'))
     shutil.copyfile(os.path.join(fab, NAME + '-gerbers.zip'), os.path.join(out, NAME + '-jlcpcb-gerbers.zip'))
     print(f'JLCPCB: {len(parts)} parts, {n} BOM lines (hand-fit: {", ".join(sorted(HAND_FIT))}) in {out}')
-    rot = sorted({(parts[r][1], rotation(parts[r][1])) for r in parts if rotation(parts[r][1])})
-    for fp, deg in rot:
-        print(f'  rotation {deg:+d}: {fp}')
+    rot = sorted({(parts[r][1:], rotation(*parts[r][1:])) for r in parts if rotation(*parts[r][1:])})
+    for (fp, lcsc), deg in rot:
+        print(f'  rotation {deg:+d}: {lcsc} {fp}')
     bad = 0
     for item, val, lim, ok in capability(board):
         print(f'  {"ok  " if ok else "FAIL"} {item}: {val} (JLCPCB {lim})')
