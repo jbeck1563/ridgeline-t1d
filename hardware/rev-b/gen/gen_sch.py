@@ -153,6 +153,7 @@ open(os.path.join(OUT, 'endo.kicad_sym'), 'w').write(
     '(kicad_symbol_lib (version 20241209) (generator "endo-reader-gen") (generator_version "9.0")\n'
     + customlib.symbol('BQ25185') + '\n' + customlib.symbol('MAX17048') + '\n)\n')
 open(os.path.join(OUT, 'endo.pretty', 'Eaton_PHV-5R4V155_Horizontal.kicad_mod'), 'w').write(customlib.supercap_footprint() + '\n')
+open(os.path.join(OUT, 'endo.pretty', customlib.FPC_DUAL + '.kicad_mod'), 'w').write(customlib.fpc_dual_footprint())
 symlibs = sorted(({p['lib'].split(':')[0] for p in PARTS} | {'power'}) - {'endo'})
 fplibs = sorted(({p['fp'].split(':')[0] for p in PARTS} | {'Fiducial'}) - {'endo'})
 open(os.path.join(OUT, 'sym-lib-table'), 'w').write(

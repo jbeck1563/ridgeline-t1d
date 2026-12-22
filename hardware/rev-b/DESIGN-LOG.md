@@ -56,6 +56,13 @@ Design rounds, the numbers behind the design, and what is still open. Each round
 - Found on the way: `gen_pcb.py` let `pcbnew.SaveBoard` overwrite the project's NextPCB rules with defaults (min track 0, mask clearance 0), so rounds 4-5 were routed under the net-class rules only. Fixed (`gen_pcb.py` keeps the `board` section); round 5 re-checked under the kit rules: still 0 errors.
 - Stop: round 5 fixed a real defect (the SW1 island), and its review found nothing left that a re-route would improve; the open items are purchasing and first-article measurements, not layout. Five rounds is also the brief's limit.
 
+### Round 6: JLCPCB orderability
+
+- Stock check of every BOM line on jlcpcb.com/partdetail (2026-12-22). Short at JLCPCB: J1 USB4105-GF-A (5), J2 JST S2B-PH-SM4-TB (0), J3 Hirose FH12-24S (0, pre-order), L1 TDK VLS3012HBX-1R5M (40). C1 is not at LCSC.
+- Changes: J3 footprint to `endo:FPC_0.5mm_24P_Hirose-FH12_XUNPU-FPC-05F_Dual` (`customlib.fpc_dual_footprint`): the Hirose land with each nail pad grown to 2.11 x 3.025 mm to also cover the XUNPU FPC-05F-24PH20 land. Signal pads unchanged, so the routed tracks stay; `sync_fields.py` swapped the footprint in place and refilled the pours. The other three take stocked alternates on their existing lands (J1 -120 stake variant, J2 XUNPU PH clone, L1 Sunlord SWPA3015S1R5MT, which L1's land was drawn for); `sourcing.JLC` lists them with the land and current checks, ORDERING.md the order.
+- New `gen/jlcpcb.py`: BOM and CPL in JLCPCB's upload formats (Basic equivalents for plain R and C, CPL rotation corrections per footprint, J3 centred on the XUNPU land), and a check against JLCPCB's PCB and assembly limits: all pass.
+- ERC 0. DRC: 0 errors, 0 unconnected, parity 0; the same 4 warnings as round 5. Preflight: 0 FAIL, 6 WARN (unchanged).
+
 ### Preflight warnings accepted
 
 | Warning | Why it stays |
@@ -70,6 +77,7 @@ Design rounds, the numbers behind the design, and what is still open. Each round
 
 - `pcb-preflight fab`: 78 fitted parts, 37 BOM lines, Gerbers + drill, CPL with body centres from the board's lower-left corner.
 - `gen/bom.py`: the ordering BOM (CSV, XLSX) from `design.py` + `sourcing.py`, cross-checked against the schematic BOM and the CPL: every fitted designator in all three with the same MPN.
+- `gen/jlcpcb.py`: the JLCPCB BOM and CPL (77 parts, 36 lines; C1 hand-fitted) and the JLCPCB limits check (ORDERING.md, Ordering from JLCPCB).
 
 ## Power budget
 

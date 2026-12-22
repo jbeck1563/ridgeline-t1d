@@ -18,7 +18,7 @@ A custom board that replaces the Heltec Vision Master E290 (the Rev A build in [
 | Hold-up | D2, C1 1.5 F, R16 47R, U5 LM66100, Q2 + R17/R18/R19 sense | Battery lost: VSYS falls, HOLDUP_SENSE (GPIO17) goes high, C1 runs the board for the NO DATA screen |
 | 3.3 V | U4 TPS63031 buck-boost, L1 1.5 uH | Runs from 1.8 V, so C1 is used down to its last useful volt |
 | Watchdog | U6 TPL5010 (7.1 min), Q3 arm gate | Firmware feeds DONE (GPIO14) after each completed refresh; the reset reaches EN only while WDT_ARM (GPIO15) is high (riding) |
-| Panel | U7 TPS22917 switch (GPIO13), L2/Q4/D3-D5 boost per the Good Display reference, J3 FH12-24S | Panel and its SPI lines are unpowered between refreshes |
+| Panel | U7 TPS22917 switch (GPIO13), L2/Q4/D3-D5 boost per the Good Display reference, J3 FH12-24S | Panel and its SPI lines are unpowered between refreshes. J3's land also takes the XUNPU FPC-05F-24PH20 (JLCPCB's stocked part) |
 | Programming | J4 TC2030-NL pads (top side), native USB on J1 | |
 | Test pads | TP1 VBAT, TP2 VSYS, TP3 VHOLD, TP4 3V3, TP5 GND, TP6 VCAP, TP7 EPD_VCC, TP8 CHG_TS | |
 
@@ -40,14 +40,15 @@ kicad-cli pcb drc --schematic-parity --severity-all hardware/rev-b/kicad/endo-re
 pcb-preflight hardware/rev-b/kicad/endo-reader-revb.kicad_pro --details
 ```
 
-`kicad/endo-reader-revb.kicad_pcb` in the repo is the routed board. Re-running `gen_pcb.py` replaces it with an unrouted one: route it again before ordering. A value-only change does not need a re-route: `python3 hardware/rev-b/gen/sync_fields.py hardware/rev-b/kicad/endo-reader-revb.kicad_pcb` copies values and part fields onto the routed board.
+`kicad/endo-reader-revb.kicad_pcb` in the repo is the routed board. Re-running `gen_pcb.py` replaces it with an unrouted one: route it again before ordering. A value-only change does not need a re-route: `python3 hardware/rev-b/gen/sync_fields.py hardware/rev-b/kicad/endo-reader-revb.kicad_pcb` copies values and part fields onto the routed board. It also swaps in a changed footprint whose numbered pads stay where they were (J3's dual land), and refills the pours; run DRC after it.
 
-Fab outputs (Gerbers, BOMs, CPL, schematic PDF, assembly drawing):
+Fab outputs (Gerbers, BOMs, CPL, schematic PDF, assembly drawing; the JLCPCB BOM and CPL in `jlcpcb/`):
 
 ```sh
 OUT=/mnt/d/pcb_designs/dirtbike-reader/rev-b
 pcb-preflight fab hardware/rev-b/kicad/endo-reader-revb.kicad_pro --out $OUT
 python3 hardware/rev-b/gen/bom.py $OUT $OUT      # ordering BOM (CSV, XLSX with openpyxl) + BOM/CPL consistency check
+python3 hardware/rev-b/gen/jlcpcb.py $OUT $OUT/jlcpcb   # JLCPCB BOM + CPL (upload formats), Gerbers, JLCPCB limits check
 kicad-cli sch export pdf -o $OUT/endo-reader-revb-schematic.pdf hardware/rev-b/kicad/endo-reader-revb.kicad_sch
 kicad-cli pcb export pdf --layers F.Fab,Edge.Cuts --include-border-title -o $OUT/endo-reader-revb-assembly.pdf \
   hardware/rev-b/kicad/endo-reader-revb.kicad_pcb
