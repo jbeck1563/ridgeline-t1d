@@ -691,10 +691,19 @@ static void handle(const ev_t *e, int64_t now)
             return;
         }
         {
+            /* PumpX2 starts the login only once the OS reports BONDED (TandemPump.java:102-130):
+             * nothing goes to the pump until this link is both encrypted and bonded. */
             struct ble_gap_conn_desc d;
-            if (ble_gap_conn_find(S.conn, &d) == 0)
-                ESP_LOGI(TAG, "link security: encrypted %u authenticated %u bonded %u key size %u",
-                         d.sec_state.encrypted, d.sec_state.authenticated, d.sec_state.bonded, d.sec_state.key_size);
+            if (ble_gap_conn_find(S.conn, &d) != 0) {
+                teardown(now, "link gone");
+                return;
+            }
+            ESP_LOGI(TAG, "link security: encrypted %u authenticated %u bonded %u key size %u",
+                     d.sec_state.encrypted, d.sec_state.authenticated, d.sec_state.bonded, d.sec_state.key_size);
+            if (!d.sec_state.encrypted || !d.sec_state.bonded) {
+                teardown(now, "link not encrypted and bonded");
+                return;
+            }
         }
         if (ble_gattc_disc_svc_by_uuid(S.conn, &SVC_UUID.u, svc_cb, NULL))
             teardown(now, "discovery");
