@@ -1,8 +1,12 @@
-/* Heltec Vision Master E290 pins and the reader's tunables (report sections 5, 7, 8). */
+/* Board pins (Heltec Vision Master E290, or Rev B in board_revb.h) and the reader's tunables
+ * (report sections 5, 7, 8). */
 #pragma once
 
 #include "policy.h" /* battery thresholds and the other host-tested tunables */
 
+#ifdef BOARD_REVB
+#include "board_revb.h"
+#else /* Heltec Vision Master E290 */
 /* E-paper (SSD1680, DEPG0290BNS800F6) */
 #ifdef SIM /* Velxio's panel model only receives SPI on the S3's default FSPI pins */
 #define PIN_EPD_MOSI 11
@@ -28,15 +32,18 @@
 #define VBAT_SCALE_MIN_MILLI 4000
 #define VBAT_SCALE_MAX_MILLI 6000
 
-/* Low battery (report 7.4, policy.h): shut down after LOWBATT_SAMPLES low minutes, resume only
- * above VBAT_RESUME_MV. */
-#define LOWBATT_RECHECK_S 600
-
 /* Hold-up power (moonshot G9, hardware/holdup/README.md): the battery side of the hold-up
  * diode, through a 2N7002, on header P4 pin 35 (GPIO17: free on schematic V0.3.1 and the V1
  * pin map). Low = battery present; high (internal pull-up) = battery gone. Used only when
  * "hold-up fitted" is ticked on the setup page. */
 #define PIN_HOLDUP_SENSE 17
+#define HOLDUP_DEFAULT 0 /* the add-on hold-up is optional on the E290 */
+
+#endif
+
+/* Low battery (report 7.4, policy.h): shut down after LOWBATT_SAMPLES low minutes, resume only
+ * above VBAT_RESUME_MV. */
+#define LOWBATT_RECHECK_S 600
 
 /* E-paper temperature policy (report 8.4). The only sensor is the ESP32-S3 die, which runs
  * warmer than the air in the case (moonshot W10). DIE_TO_AIR_OFFSET_C is subtracted from the

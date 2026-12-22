@@ -14,17 +14,28 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "store.h"
+#ifdef BOARD_REVB
+#include "fuelgauge.h"
+#include "revb.h"
+#endif
 
 static const char *TAG = "power";
+#ifndef BOARD_REVB /* Rev B reads the battery with the fuel gauge */
 static adc_oneshot_unit_handle_t adc;
 static adc_cali_handle_t cali;
 static adc_channel_t chan;
+#endif
 static esp_pm_lock_handle_t boost_cpu, boost_sleep;
 static int scale_milli = VBAT_SCALE_MILLI;
 
 void power_init(void)
 {
     scale_milli = store_vbat_scale_milli();
+#ifdef BOARD_REVB /* the battery is read by the MAX17048; the hold-up sense has its own pull-up */
+    revb_init();
+    gpio_config_t sense = {.pin_bit_mask = 1ull << PIN_HOLDUP_SENSE, .mode = GPIO_MODE_INPUT};
+    gpio_config(&sense);
+#else
     gpio_config_t out = {.pin_bit_mask = 1ull << PIN_ADC_CTRL, .mode = GPIO_MODE_OUTPUT};
     gpio_config(&out);
     gpio_set_level(PIN_ADC_CTRL, 0);
@@ -43,9 +54,12 @@ void power_init(void)
                                           .bitwidth = ADC_BITWIDTH_DEFAULT};
     if (adc_cali_create_scheme_curve_fitting(&cf, &cali) != ESP_OK)
         cali = NULL;
+#endif
 }
 
-#ifdef SIM
+#if defined(BOARD_REVB)
+int power_vbat_pin_mv(void) { return fg_vcell_mv(); }
+#elif defined(SIM)
 int sim_vbat_mv = 3900; /* the simulator's ADC reads 0; sim_pump.c sets the demo value */
 int power_vbat_pin_mv(void) { return sim_vbat_mv * 1000 / scale_milli; }
 #else
@@ -93,6 +107,9 @@ void power_riding(void)
         ESP_LOGW(TAG, "esp_pm_configure: %s", esp_err_to_name(e));
     esp_pm_lock_create(ESP_PM_CPU_FREQ_MAX, 0, "jpake", &boost_cpu);
     esp_pm_lock_create(ESP_PM_NO_LIGHT_SLEEP, 0, "jpake", &boost_sleep);
+#ifdef BOARD_REVB
+    revb_wdt_arm(true); /* fed after each completed refresh (display.c) */
+#endif
 }
 
 void power_boost(bool on)
@@ -114,6 +131,9 @@ void power_deep_sleep(int seconds)
 {
     if (seconds > 0)
         esp_sleep_enable_timer_wakeup((uint64_t)seconds * 1000000ull);
+#ifdef BOARD_REVB
+    revb_wdt_arm(false); /* asleep, nothing refreshes: the watchdog would reset the reader */
+#endif
     rtc_gpio_pullup_en(PIN_BUTTON);
     esp_sleep_enable_ext0_wakeup(PIN_BUTTON, 0);
     ESP_LOGW(TAG, "deep sleep (%d s)", seconds);

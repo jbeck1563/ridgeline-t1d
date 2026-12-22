@@ -125,7 +125,7 @@ int store_vbat_scale_milli(void)
 
 void store_set_vbat_scale_milli(int v) { set_u16("vscale", v); }
 
-bool store_holdup(void) { return get_u16("holdup", 0) != 0; }
+bool store_holdup(void) { return get_u16("holdup", HOLDUP_DEFAULT) != 0; }
 void store_set_holdup(bool on) { set_u16("holdup", on); }
 
 bool store_mmol(void)

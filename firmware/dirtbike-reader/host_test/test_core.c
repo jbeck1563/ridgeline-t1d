@@ -643,6 +643,15 @@ static void test_policy(void)
     CHECK(holdup_update(&h, false) && holdup_update(&h, false));
     CHECK(!holdup_update(&h, true));
 
+    /* Rev B charge window: TS volts to deg C (10k beta 3380 NTC on 38 uA), then 5..45 C with 3 C hysteresis. */
+    int tc = 99;
+    CHECK(ntc_temp_c(380, &tc) && tc == 25);  /* 10k */
+    CHECK(ntc_temp_c(1071, &tc) && tc == 0);  /* 28.2k */
+    CHECK(ntc_temp_c(186, &tc) && tc == 45);  /* 4.9k */
+    CHECK(!ntc_temp_c(0, &tc) && !ntc_temp_c(59, &tc) && !ntc_temp_c(1501, &tc)); /* no adapter, open */
+    CHECK(charge_allowed(true, 5) && !charge_allowed(true, 4) && charge_allowed(true, 45) && !charge_allowed(true, 46));
+    CHECK(!charge_allowed(false, 7) && charge_allowed(false, 8) && charge_allowed(false, 42) && !charge_allowed(false, 43));
+
     CHECK(!secret_should_erase(1) && !secret_should_erase(2) && secret_should_erase(3));
 
     CHECK(batt_percent(4300) == 100 && batt_percent(4200) == 100 && batt_percent(4150) == 95 &&

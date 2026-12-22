@@ -1,0 +1,32 @@
+(version 1)
+# Local exceptions for the dirt bike reader Rev B. Each one is listed in the preflight report.
+
+# U1 (ESP32-S3-MINI-1) sits on the top edge so its antenna overhangs the board (Espressif placement guideline).
+(rule "U1 antenna at the top edge"
+  (layer "?.Courtyard")
+  (condition "A.memberOfFootprint('U1') || B.memberOfFootprint('U1') || (A.Type == 'Footprint' && A.Reference == 'U1') || (B.Type == 'Footprint' && B.Reference == 'U1')")
+  (constraint physical_clearance (min 0mm)))
+
+# J1 (USB-C) mouth is flush with the USB end of the board; the case opening lines up with it.
+(rule "J1 at the USB edge"
+  (layer "?.Courtyard")
+  (condition "A.memberOfFootprint('J1') || B.memberOfFootprint('J1') || (A.Type == 'Footprint' && A.Reference == 'J1') || (B.Type == 'Footprint' && B.Reference == 'J1')")
+  (constraint physical_clearance (min 0mm)))
+
+# SW1 (side-actuated button) plunger must reach past the bottom edge to the case button.
+(rule "SW1 at the button edge"
+  (layer "?.Courtyard")
+  (condition "A.memberOfFootprint('SW1') || B.memberOfFootprint('SW1') || (A.Type == 'Footprint' && A.Reference == 'SW1') || (B.Type == 'Footprint' && B.Reference == 'SW1')")
+  (constraint physical_clearance (min 0mm)))
+
+# J3 (panel FPC) opening faces the FPC end of the board; the panel tail wraps round that edge into it.
+(rule "J3 at the FPC edge"
+  (layer "?.Courtyard")
+  (condition "A.memberOfFootprint('J3') || B.memberOfFootprint('J3') || (A.Type == 'Footprint' && A.Reference == 'J3') || (B.Type == 'Footprint' && B.Reference == 'J3')")
+  (constraint physical_clearance (min 0mm)))
+
+# Fine-pitch land patterns whose library pads sit 0.20 mm apart (below the 8 mil HQDFM warning): BQ25185 WSON
+# 0.4 mm, TPS63031 / MAX17048 exposed pad to pins, FH12 0.5 mm FPC, USB-C 16-pin. Accepted as an order note.
+(rule "Fine-pitch library pads 0.2 mm"
+  (condition "A.Pad_Type == 'SMD' && B.Pad_Type == 'SMD' && ((A.memberOfFootprint('U2') && B.memberOfFootprint('U2')) || (A.memberOfFootprint('U3') && B.memberOfFootprint('U3')) || (A.memberOfFootprint('U4') && B.memberOfFootprint('U4')) || (A.memberOfFootprint('J3') && B.memberOfFootprint('J3')) || (A.memberOfFootprint('J1') && B.memberOfFootprint('J1')))")
+  (constraint clearance (min 0.19mm)))

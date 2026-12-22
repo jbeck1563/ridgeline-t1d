@@ -159,6 +159,17 @@ The Heltec datasheet's "Physical dimensions" page is empty and Heltec publishes 
 
 The board's 2.4 GHz antenna is a spring antenna on the top edge at the USB end. No lid screw or insert sits within `antenna_keepout` (15 mm) of that zone; `enclosure.scad` asserts this and refuses to render if a parameter change moves a screw into it. The nearest metal is the USB-C jack's body, about 23 mm from the zone at the end wall, and two mount-adapter inserts under the floor, beyond the board's end and about 20 mm below the antenna. The hold-up bay is on the far side, about 24 mm away; the desiccant pocket beside the antenna holds no metal. The battery pouch overlaps about 5 mm of the antenna zone from about 10 mm below the PCB. If the BLE link to the pump is weak, check RSSI with the lid on and off before changing anything.
 
+## Rev B board
+
+`board = "revb"` sizes the case for the custom board in [../rev-b](../rev-b/README.md) (100 x 37 mm, parts on the battery side, panel bonded to the other side). The STLs are in `stl/revb/` (body, lid, visor, plunger, mount adapter, pane template); the button boot and the AMPS base are the same as for the E290.
+
+- **Board fixing.** No slots or pegs: a foam pad on a pillar under each corner and the lid on top clamp the board's corners, and an L-shaped fence at each corner locates it (0.25 mm clearance). The board keeps parts out of a 3.2 mm square at each corner for this.
+- **Size.** 135.6 x 59.6 x 24.5 mm body, lid 8.1 mm. The board is 12 mm longer than the E290, and the end wall is set by the IP67 jack's nut, so the case is about 4 mm taller.
+- **Hold-up.** C1 is on the board, so there is no hold-up bay; the desiccant pocket moves to the button side of the USB end.
+- **Antenna.** The ESP32-S3-MINI-1 antenna overhangs the board's top edge by 4.7 mm (x 70-86 mm); the inside is 0.8 mm wider than that overhang and the middle lid screw moves to x = 38 mm, so every screw stays 15 mm from the antenna (asserted).
+- **Print orientation** is the same as for the E290 (Print settings above): body floor down, lid and visor as exported, no supports. `check.sh` runs every interference test for both boards and the overhang test on `stl/revb/lid.stl` and `stl/revb/visor.stl`.
+- The J2 battery socket height (6 mm) and the panel position on the board (3.5 mm from the FPC end) are UNCONFIRMED until the first boards are measured.
+
 ## Changing the design
 
 Install OpenSCAD 2021.01 or later. Edit parameters in the Customizer (they are grouped by section) or with `-D`:
@@ -167,7 +178,7 @@ Install OpenSCAD 2021.01 or later. Edit parameters in the Customizer (they are g
 openscad -D 'part="body"' -D 'usb_panel="none"' -o body_no_jack.stl hardware/enclosure/enclosure.scad
 ```
 
-- `hardware/enclosure/render.sh` regenerates every STL, the pane SVG and the PNG previews.
-- `hardware/enclosure/check.sh` intersects the parts with each other and with models of the board, battery, USB-C jack and plug, hold-up bay and desiccant sachet, and fails if any pair overlaps. It first runs a self-test that a known overlap is reported, so a broken OpenSCAD setup cannot pass silently. It then runs `overhang.py` on `stl/lid.stl` and `stl/visor.stl` and fails if either, as exported, has a downward face above the first layer steeper than 45 degrees from vertical. Run it after any parameter change, after `render.sh`.
+- `hardware/enclosure/render.sh` regenerates every STL (Rev B ones in `stl/revb/`), the pane SVG and the PNG previews.
+- `hardware/enclosure/check.sh` intersects the parts with each other and with models of the board, battery, USB-C jack and plug, hold-up bay and desiccant sachet, and fails if any pair overlaps. It first runs a self-test that a known overlap is reported, so a broken OpenSCAD setup cannot pass silently. It runs every test for both boards (`board = "e290"` and `"revb"`), then runs `overhang.py` on the lid and visor STLs of both and fails if either, as exported, has a downward face above the first layer steeper than 45 degrees from vertical. Run it after any parameter change, after `render.sh`.
 
 Set `OPENSCAD=/path/to/openscad` for either script if OpenSCAD is not on the `PATH`.

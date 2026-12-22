@@ -1,5 +1,6 @@
 #include "policy.h"
 
+#include <math.h>
 #include <stddef.h>
 
 uint32_t backoff_ms(int attempt)
@@ -88,6 +89,24 @@ bool holdup_update(holdup_t *h, bool present)
 {
     h->lost = present ? 0 : h->lost + 1;
     return h->lost >= HOLDUP_LOST_SAMPLES;
+}
+
+bool ntc_temp_c(int ts_mv, int *temp_c)
+{
+    /* Below 60 mV is unbiased or hotter than 70 C; above 1500 mV is colder than -10 C (or open). */
+    if (ts_mv < 60 || ts_mv > 1500)
+        return false;
+    float r = ts_mv * 1000.0f / 38.0f; /* ohms: mV / 38 uA */
+    float t = 1.0f / (1.0f / 298.15f + logf(r / 10000.0f) / 3380.0f) - 273.15f;
+    *temp_c = (int)lroundf(t);
+    return true;
+}
+
+bool charge_allowed(bool was_allowed, int temp_c)
+{
+    if (was_allowed)
+        return temp_c >= CHARGE_MIN_C && temp_c <= CHARGE_MAX_C;
+    return temp_c >= CHARGE_MIN_C + CHARGE_HYST_C && temp_c <= CHARGE_MAX_C - CHARGE_HYST_C;
 }
 
 bool secret_should_erase(int rejects) { return rejects >= SECRET_REJECTS_MAX; }
