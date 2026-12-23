@@ -20,6 +20,7 @@
 #include "freertos/queue.h"
 #include "freertos/task.h"
 #include "host/ble_hs.h"
+#include "services/gatt/ble_svc_gatt.h"
 #include "host/util/util.h"
 #include "nimble/nimble_port.h"
 #include "nimble/nimble_port_freertos.h"
@@ -38,6 +39,9 @@ static const char *TAG = "ride";
  * for those only the CCCD handle is kept: their value handles never reach S.h_val, so nothing
  * but the notification switch can be written to them. */
 static const ble_uuid16_t SVC_UUID = BLE_UUID16_INIT(0xFDFB);
+/* GATT service: the t:slim app turns Service Changed indications on (CCCD 0x0002) before any Tandem
+ * notification (bench btsnoop 2026-12-22, fresh pairing), and PumpX2 subscribes to it too. */
+static const ble_uuid16_t GATT_SVC_UUID = BLE_UUID16_INIT(BLE_GATT_SVC_UUID16);
 #define TANDEM_UUID(b12) \
     BLE_UUID128_INIT(0xB9, 0x38, 0x48, 0xC2, 0xE2, 0xAA, 0x64, 0x80, 0x5C, 0x4E, 0x77, 0x9F, b12, 0xFF, 0x83, 0x7B)
 static const ble_uuid128_t CHR_UUID[CHR_COUNT] = {
@@ -97,6 +101,8 @@ static struct {
     uint16_t sub_owner[CHR_COUNT]; /* subscribe-only characteristics: value handle, to map the CCCD only */
     uint16_t chr_vals[24]; /* every characteristic value handle in the service, to map CCCDs */
     int n_chr;
+    uint16_t sc_val, sc_cccd; /* Service Changed value and CCCD handles, 0 if the pump has none */
+    bool sc_sent;
     int subscribe_next;
     /* writes, one in flight */
     struct { uint16_t h; uint8_t len; bool cmd; uint8_t d[PKT_MAX]; } txq[24];
@@ -327,6 +333,69 @@ static int svc_cb(uint16_t conn, const struct ble_gatt_error *err, const struct 
     return 0;
 }
 
+/* Service Changed lookup, before the Tandem service. Optional: any miss goes straight on. */
+static void disc_tandem(uint16_t conn)
+{
+    S.svc_start = S.svc_end = 0;
+    S.n_chr = 0;
+    if (ble_gattc_disc_svc_by_uuid(conn, &SVC_UUID.u, svc_cb, NULL))
+        post_simple(EV_DISC_DONE, BLE_HS_EUNKNOWN);
+}
+
+static int gdsc_cb(uint16_t conn, const struct ble_gatt_error *err, uint16_t chr_val, const struct ble_gatt_dsc *dsc,
+                   void *arg)
+{
+    (void)chr_val, (void)arg;
+    if (err->status) {
+        disc_tandem(conn);
+        return 0;
+    }
+    uint16_t owner = 0;
+    for (int i = 0; i < S.n_chr; i++)
+        if (S.chr_vals[i] < dsc->handle && S.chr_vals[i] > owner)
+            owner = S.chr_vals[i];
+    if (ble_uuid_u16(&dsc->uuid.u) == BLE_GATT_DSC_CLT_CFG_UUID16 && owner && owner == S.sc_val)
+        S.sc_cccd = dsc->handle;
+    return 0;
+}
+
+static int gchr_cb(uint16_t conn, const struct ble_gatt_error *err, const struct ble_gatt_chr *chr, void *arg)
+{
+    (void)arg;
+    if (err->status == BLE_HS_EDONE && S.sc_val) {
+        if (ble_gattc_disc_all_dscs(conn, S.svc_start, S.svc_end, gdsc_cb, NULL))
+            disc_tandem(conn);
+        return 0;
+    }
+    if (err->status) {
+        disc_tandem(conn);
+        return 0;
+    }
+    if (S.n_chr < (int)(sizeof S.chr_vals / sizeof S.chr_vals[0]))
+        S.chr_vals[S.n_chr++] = chr->val_handle;
+    if (ble_uuid_u16(&chr->uuid.u) == BLE_SVC_GATT_CHR_SERVICE_CHANGED_UUID16 &&
+        (chr->properties & BLE_GATT_CHR_PROP_INDICATE))
+        S.sc_val = chr->val_handle;
+    return 0;
+}
+
+static int gsvc_cb(uint16_t conn, const struct ble_gatt_error *err, const struct ble_gatt_svc *svc, void *arg)
+{
+    (void)arg;
+    if (err->status == 0) {
+        S.svc_start = svc->start_handle;
+        S.svc_end = svc->end_handle;
+        return 0;
+    }
+    if (err->status == BLE_HS_EDONE && S.svc_start) {
+        if (ble_gattc_disc_all_chrs(conn, S.svc_start, S.svc_end, gchr_cb, NULL))
+            disc_tandem(conn);
+        return 0;
+    }
+    disc_tandem(conn);
+    return 0;
+}
+
 static int write_cb(uint16_t conn, const struct ble_gatt_error *err, struct ble_gatt_attr *attr, void *arg)
 {
     (void)conn, (void)arg;
@@ -537,6 +606,14 @@ static void subscribe_next(int64_t now)
      * discovery. */
     static const int order[] = {CHR_CURRENT_STATUS, CHR_QUALIFYING_EVENTS, CHR_HISTORY_LOG,
                                 CHR_AUTHORIZATION, CHR_CONTROL, CHR_CONTROL_STREAM};
+    if (S.sc_cccd && !S.sc_sent) {
+        static const uint8_t ind[2] = {0x02, 0x00};
+        S.sc_sent = true;
+        ESP_LOGI(TAG, "subscribe service changed: cccd %u = 0x0002", S.sc_cccd);
+        if (tx_push(S.sc_cccd, ind, 2, false))
+            teardown(now, "subscribe failed");
+        return;
+    }
     while (S.subscribe_next < 6 && !S.h_cccd[order[S.subscribe_next]])
         S.subscribe_next++;
     if (S.subscribe_next >= 6) {
@@ -695,6 +772,8 @@ static void handle(const ev_t *e, int64_t now)
         memset(S.sub_owner, 0, sizeof S.sub_owner);
         S.svc_start = S.svc_end = 0;
         S.n_chr = 0;
+        S.sc_val = S.sc_cccd = 0;
+        S.sc_sent = false;
         if (ble_gattc_exchange_mtu(S.conn, mtu_cb, NULL)) /* request 185 (sdkconfig) */
             teardown(now, "mtu");
         else
@@ -749,7 +828,7 @@ static void handle(const ev_t *e, int64_t now)
                 return;
             }
         }
-        if (ble_gattc_disc_svc_by_uuid(S.conn, &SVC_UUID.u, svc_cb, NULL))
+        if (ble_gattc_disc_svc_by_uuid(S.conn, &GATT_SVC_UUID.u, gsvc_cb, NULL))
             teardown(now, "discovery");
         else
             set_state(ST_DISCOVER, now + STEP_TIMEOUT_MS);
