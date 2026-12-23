@@ -33,9 +33,10 @@
 
 static const char *TAG = "ride";
 
-/* ---- GATT identities (report 2.2). Only the three characteristics the reader uses are
- * known to this firmware: CONTROL, CONTROL_STREAM and HISTORY_LOG have no UUID here, so no
- * handle for them can exist and nothing can be written to them. */
+/* ---- GATT identities (report 2.2). The reader writes to three characteristics only. Like PumpX2
+ * and TandemKit it also turns notifications on for HISTORY_LOG, CONTROL and CONTROL_STREAM, but
+ * for those only the CCCD handle is kept: their value handles never reach S.h_val, so nothing
+ * but the notification switch can be written to them. */
 static const ble_uuid16_t SVC_UUID = BLE_UUID16_INIT(0xFDFB);
 #define TANDEM_UUID(b12) \
     BLE_UUID128_INIT(0xB9, 0x38, 0x48, 0xC2, 0xE2, 0xAA, 0x64, 0x80, 0x5C, 0x4E, 0x77, 0x9F, b12, 0xFF, 0x83, 0x7B)
@@ -43,6 +44,9 @@ static const ble_uuid128_t CHR_UUID[CHR_COUNT] = {
     [CHR_CURRENT_STATUS] = TANDEM_UUID(0xF6),
     [CHR_QUALIFYING_EVENTS] = TANDEM_UUID(0xF7),
     [CHR_AUTHORIZATION] = TANDEM_UUID(0xF9),
+    [CHR_HISTORY_LOG] = TANDEM_UUID(0xF8),
+    [CHR_CONTROL] = TANDEM_UUID(0xFC),
+    [CHR_CONTROL_STREAM] = TANDEM_UUID(0xFD),
 };
 static bool used_chr(int c) { return c == CHR_CURRENT_STATUS || c == CHR_QUALIFYING_EVENTS || c == CHR_AUTHORIZATION; }
 
@@ -91,6 +95,7 @@ static struct {
     /* discovery results (written by the host task before EV_DISC_DONE) */
     uint16_t svc_start, svc_end, h_val[CHR_COUNT], h_cccd[CHR_COUNT];
     uint8_t props[CHR_COUNT]; /* GATT properties: the CCCD value follows them (notify or indicate) */
+    uint16_t sub_owner[CHR_COUNT]; /* subscribe-only characteristics: value handle, to map the CCCD only */
     uint16_t chr_vals[24]; /* every characteristic value handle in the service, to map CCCDs */
     int n_chr;
     int subscribe_next;
@@ -272,7 +277,7 @@ static int dsc_cb(uint16_t conn, const struct ble_gatt_error *err, uint16_t chr_
         if (S.chr_vals[i] < dsc->handle && S.chr_vals[i] > owner)
             owner = S.chr_vals[i];
     for (int c = 0; c < CHR_COUNT; c++)
-        if (used_chr(c) && owner && S.h_val[c] == owner)
+        if (owner && (used_chr(c) ? S.h_val[c] : S.sub_owner[c]) == owner)
             S.h_cccd[c] = dsc->handle;
     return 0;
 }
@@ -295,8 +300,11 @@ static int chr_cb(uint16_t conn, const struct ble_gatt_error *err, const struct 
     ESP_LOGI(TAG, "chr %s value handle %u properties 0x%02x", ble_uuid_to_str(&chr->uuid.u, u), chr->val_handle,
              chr->properties);
     for (int c = 0; c < CHR_COUNT; c++)
-        if (used_chr(c) && ble_uuid_cmp(&chr->uuid.u, &CHR_UUID[c].u) == 0) {
-            S.h_val[c] = chr->val_handle;
+        if (ble_uuid_cmp(&chr->uuid.u, &CHR_UUID[c].u) == 0) {
+            if (used_chr(c))
+                S.h_val[c] = chr->val_handle;
+            else
+                S.sub_owner[c] = chr->val_handle;
             S.props[c] = chr->properties;
         }
     return 0;
@@ -520,15 +528,20 @@ static void start_probe(int64_t now)
 
 static void subscribe_next(int64_t now)
 {
-    static const int order[] = {CHR_AUTHORIZATION, CHR_CURRENT_STATUS, CHR_QUALIFYING_EVENTS};
-    if (S.subscribe_next >= 3) {
+    /* Every notifying characteristic, as PumpX2 (ENABLED_NOTIFICATIONS) and TandemKit do; the last
+     * three are optional (older firmware lacks CONTROL*) and skipped when the pump has no CCCD. */
+    static const int order[] = {CHR_AUTHORIZATION, CHR_CURRENT_STATUS, CHR_QUALIFYING_EVENTS,
+                                CHR_HISTORY_LOG, CHR_CONTROL, CHR_CONTROL_STREAM};
+    while (S.subscribe_next < 6 && S.subscribe_next >= 3 && !S.h_cccd[order[S.subscribe_next]])
+        S.subscribe_next++;
+    if (S.subscribe_next >= 6) {
         start_probe(now);
         return;
     }
     int c = order[S.subscribe_next++];
     uint16_t v = cccd_value(S.props[c]);
     uint8_t on[2] = {(uint8_t)v, (uint8_t)(v >> 8)};
-    ESP_LOGI(TAG, "subscribe h %u: cccd %u = 0x%04x", S.h_val[c], S.h_cccd[c], v);
+    ESP_LOGI(TAG, "subscribe chr %d: cccd %u = 0x%04x", c, S.h_cccd[c], v);
     if (!v || tx_push(S.h_cccd[c], on, 2))
         teardown(now, "subscribe failed");
 }
@@ -674,6 +687,7 @@ static void handle(const ev_t *e, int64_t now)
         memset(S.h_val, 0, sizeof S.h_val);
         memset(S.h_cccd, 0, sizeof S.h_cccd);
         memset(S.props, 0, sizeof S.props);
+        memset(S.sub_owner, 0, sizeof S.sub_owner);
         S.svc_start = S.svc_end = 0;
         S.n_chr = 0;
         if (ble_gattc_exchange_mtu(S.conn, mtu_cb, NULL)) /* request 185 (sdkconfig) */
@@ -721,6 +735,10 @@ static void handle(const ev_t *e, int64_t now)
             }
             ESP_LOGI(TAG, "link security: encrypted %u authenticated %u bonded %u key size %u",
                      d.sec_state.encrypted, d.sec_state.authenticated, d.sec_state.bonded, d.sec_state.key_size);
+            ESP_LOGI(TAG, "pump id addr type %u %02x:%02x:%02x:%02x:%02x:%02x (bond key; a new pairing on every "
+                     "connect means it differs from the connect address)", d.peer_id_addr.type, d.peer_id_addr.val[5],
+                     d.peer_id_addr.val[4], d.peer_id_addr.val[3], d.peer_id_addr.val[2], d.peer_id_addr.val[1],
+                     d.peer_id_addr.val[0]);
             if (!d.sec_state.encrypted || !d.sec_state.bonded) {
                 teardown(now, "link not encrypted and bonded");
                 return;
