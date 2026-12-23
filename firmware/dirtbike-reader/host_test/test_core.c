@@ -353,7 +353,7 @@ static enum sess_result run(session_t *s, fake_pump_t *pump, pump_data_t *d, con
 {
     static link_t l;
     l = (link_t){pump, 0};
-    session_io_t io = {io_write, io_qe, NULL, &l, host_rng, NULL, 0};
+    session_io_t io = {io_write, io_qe, NULL, &l, host_rng, NULL};
     *paired = false;
     if (session_start(s, &io, d, code, secret, *now))
         return SESS_DROP_ERROR;
@@ -436,7 +436,7 @@ static void test_session(void)
     pump.err_opcode = 0x38; /* HomeScreenMirror answered with ErrorResponse 6 */
     static link_t l;
     l = (link_t){&pump, 0};
-    session_io_t io = {io_write, io_qe, NULL, &l, host_rng, NULL, 0};
+    session_io_t io = {io_write, io_qe, NULL, &l, host_rng, NULL};
     CHECK(session_start(&s, &io, &d, code, NULL, now) == 0);
     enum sess_result r = SESS_RUN;
     for (; now < 200000 && (r == SESS_RUN || r == SESS_PAIRED); now += 50) {
@@ -562,24 +562,6 @@ static void test_session(void)
     foreign2[5] = (uint8_t)c;
     foreign2[6] = (uint8_t)(c >> 8);
     CHECK(session_notify(&s, CHR_CURRENT_STATUS, foreign2, sizeof foreign2, now) == SESS_DROP_OTHER_APP);
-    session_end(&s);
-    pump_free(&pump);
-
-    /* The BLE glue sent txId 0 itself (the pre-login ApiVersion probe): the login starts at txId 1,
-     * and a late reply to txId 0 is ours, not another app's. */
-    pump_init(&pump, code, NULL);
-    l = (link_t){&pump, 0};
-    session_io_t io1 = io;
-    io1.first_txid = 1;
-    CHECK(session_start(&s, &io1, &d, code, NULL, now) == 0);
-    CHECK(pump.nout > 0 && pump.out[0].chr == CHR_AUTHORIZATION);
-    pump.nout = 0;
-    CHECK(s.inflight == REQ_JPAKE1A && s.inflight_txid == 1);
-    uint8_t late[] = {0x00, 0x00, 0x21, 0x00, 0x04, 3, 0, 5, 0, 0, 0};
-    c = crc16(late + 2, 7);
-    late[9] = (uint8_t)c;
-    late[10] = (uint8_t)(c >> 8);
-    CHECK(session_notify(&s, CHR_CURRENT_STATUS, late, sizeof late, now) == SESS_RUN);
     session_end(&s);
     pump_free(&pump);
 }
@@ -1254,7 +1236,7 @@ static int client_mode(const char *code, const char *secret_hex)
         fclose(ur);
     if (secret_hex)
         unhex(secret_hex, secret);
-    session_io_t io = {cli_write, cli_noop, NULL, NULL, host_rng, NULL, 0};
+    session_io_t io = {cli_write, cli_noop, NULL, NULL, host_rng, NULL};
     if (session_start(&s, &io, &d, strcmp(code, "-") ? code : NULL, secret_hex ? secret : NULL, 0)) {
         printf("FAIL start\n");
         return 1;
