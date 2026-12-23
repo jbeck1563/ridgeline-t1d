@@ -100,7 +100,8 @@ static struct {
     int n_chr;
     int subscribe_next;
     /* writes, one in flight */
-    struct { uint16_t h; uint8_t len; uint8_t d[PKT_MAX]; } txq[24];
+    struct { uint16_t h; uint8_t len; bool cmd; uint8_t d[PKT_MAX]; } txq[24];
+    bool tx_retry; /* a Write Command found no controller buffer: retry on the next loop */
     int tx_head, tx_n;
     bool tx_busy;
     /* session and supervision */
@@ -387,19 +388,33 @@ static void tx_kick(void)
     S.tx_n--;
     if (S.st != ST_READY) /* setup and login: every write is logged (header bytes only, never cargo) */
         ESP_LOGI(TAG, "write h %u len %u hdr %02x %02x", it->h, it->len, it->d[0], it->len > 1 ? it->d[1] : 0);
+    if (it->cmd) { /* Tandem messages: ATT Write Command, as the official t:connect app sends them */
+        int rc = ble_gattc_write_no_rsp_flat(S.conn, it->h, it->d, it->len);
+        if (rc == BLE_HS_ENOMEM) { /* put it back; the supervisor loop tries again */
+            S.tx_head = (S.tx_head + 23) % 24;
+            S.tx_n++;
+            S.tx_retry = true;
+            return;
+        }
+        S.tx_busy = true;
+        ev_t e = {.type = EV_WRITE_DONE, .status = rc, .handle = it->h};
+        post(&e);
+        return;
+    }
     if (ble_gattc_write_flat(S.conn, it->h, it->d, it->len, write_cb, NULL) == 0)
         S.tx_busy = true;
     else
         post_simple(EV_WRITE_DONE, BLE_HS_EUNKNOWN);
 }
 
-static int tx_push(uint16_t h, const uint8_t *d, size_t n)
+static int tx_push(uint16_t h, const uint8_t *d, size_t n, bool cmd)
 {
     if (!h || S.tx_n >= 24 || n > PKT_MAX)
         return -1;
     typeof(S.txq[0]) *it = &S.txq[(S.tx_head + S.tx_n) % 24];
     it->h = h;
     it->len = (uint8_t)n;
+    it->cmd = cmd;
     memcpy(it->d, d, n);
     S.tx_n++;
     tx_kick();
@@ -413,14 +428,14 @@ static int io_write(void *u, const packets_t *p)
     if (p->chr != CHR_CURRENT_STATUS && p->chr != CHR_AUTHORIZATION)
         abort(); /* unreachable: req_encode only builds these */
     for (int i = 0; i < p->count; i++)
-        if (tx_push(S.h_val[p->chr], p->data[i], p->len[i]))
+        if (tx_push(S.h_val[p->chr], p->data[i], p->len[i], true))
             return -1;
     return 0;
 }
 static int io_qe_clear(void *u)
 {
     (void)u;
-    return tx_push(S.h_val[CHR_QUALIFYING_EVENTS], QE_CLEAR, sizeof QE_CLEAR);
+    return tx_push(S.h_val[CHR_QUALIFYING_EVENTS], QE_CLEAR, sizeof QE_CLEAR, true);
 }
 static void io_log(void *u, const char *msg)
 {
@@ -456,6 +471,7 @@ static void link_lost(int64_t now)
     }
     S.tx_n = 0;
     S.tx_busy = false;
+    S.tx_retry = false;
     S.conn = BLE_HS_CONN_HANDLE_NONE;
     if (S.link_up) {
         S.link_up = false;
@@ -542,7 +558,7 @@ static void subscribe_next(int64_t now)
     uint16_t v = cccd_value(S.props[c]);
     uint8_t on[2] = {(uint8_t)v, (uint8_t)(v >> 8)};
     ESP_LOGI(TAG, "subscribe chr %d: cccd %u = 0x%04x", c, S.h_cccd[c], v);
-    if (!v || tx_push(S.h_cccd[c], on, 2))
+    if (!v || tx_push(S.h_cccd[c], on, 2, false))
         teardown(now, "subscribe failed");
 }
 
@@ -809,6 +825,10 @@ static void handle(const ev_t *e, int64_t now)
 
 static void supervise(int64_t now)
 {
+    if (S.tx_retry && S.conn != BLE_HS_CONN_HANDLE_NONE) {
+        S.tx_retry = false;
+        tx_kick();
+    }
     if (S.deadline && now >= S.deadline) {
         switch (S.st) {
         case ST_BACKOFF: start_scan(now); break;
