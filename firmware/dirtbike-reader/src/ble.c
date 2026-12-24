@@ -774,10 +774,14 @@ static void handle(const ev_t *e, int64_t now)
         S.n_chr = 0;
         S.sc_val = S.sc_cccd = 0;
         S.sc_sent = false;
-        if (ble_gattc_exchange_mtu(S.conn, mtu_cb, NULL)) /* request 185 (sdkconfig) */
-            teardown(now, "mtu");
+        /* Encrypt first, then MTU: every t:slim app and t:connect capture of this pump exchanges the
+         * MTU only on the encrypted link, and PumpX2 asks for it after discovery. */
+        if (S.have_code)
+            S.pairing_step = "BONDING";
+        if (ble_gap_security_initiate(S.conn))
+            teardown(now, "security initiate");
         else
-            set_state(ST_MTU, now + STEP_TIMEOUT_MS);
+            set_state(ST_SECURE, now + STEP_TIMEOUT_MS * 3); /* bonding includes key generation */
         return;
     case EV_MTU:
         if (S.st != ST_MTU)
@@ -786,12 +790,10 @@ static void handle(const ev_t *e, int64_t now)
             teardown(now, "mtu refused");
             return;
         }
-        if (S.have_code)
-            S.pairing_step = "BONDING";
-        if (ble_gap_security_initiate(S.conn))
-            teardown(now, "security initiate");
+        if (ble_gattc_disc_svc_by_uuid(S.conn, &GATT_SVC_UUID.u, gsvc_cb, NULL))
+            teardown(now, "discovery");
         else
-            set_state(ST_SECURE, now + STEP_TIMEOUT_MS * 3); /* bonding includes key generation */
+            set_state(ST_DISCOVER, now + STEP_TIMEOUT_MS);
         return;
     case EV_ENC:
         if (S.st != ST_SECURE)
@@ -828,10 +830,10 @@ static void handle(const ev_t *e, int64_t now)
                 return;
             }
         }
-        if (ble_gattc_disc_svc_by_uuid(S.conn, &GATT_SVC_UUID.u, gsvc_cb, NULL))
-            teardown(now, "discovery");
+        if (ble_gattc_exchange_mtu(S.conn, mtu_cb, NULL)) /* request 185 (sdkconfig) */
+            teardown(now, "mtu");
         else
-            set_state(ST_DISCOVER, now + STEP_TIMEOUT_MS);
+            set_state(ST_MTU, now + STEP_TIMEOUT_MS);
         return;
     case EV_DISC_DONE:
         if (S.st != ST_DISCOVER)
