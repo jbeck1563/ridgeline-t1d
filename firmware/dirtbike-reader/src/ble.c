@@ -151,6 +151,14 @@ static int gap_cb(struct ble_gap_event *event, void *arg);
 static void on_sync(void)
 {
     ble_hs_util_ensure_addr(0);
+    { /* static random identity, the public address with its top bits set: the same every boot */
+        uint8_t rnd[6];
+        if (ble_hs_id_copy_addr(BLE_ADDR_PUBLIC, rnd, NULL) == 0) {
+            rnd[5] |= 0xc0;
+            if (ble_hs_id_set_rnd(rnd))
+                ESP_LOGW(TAG, "static random address not set");
+        }
+    }
     ble_hs_id_infer_auto(0, &S.own_addr_type);
     post_simple(EV_SYNC, 0);
 }
@@ -523,6 +531,22 @@ static int io_rng(void *u, unsigned char *out, size_t n)
 }
 
 /* ---- supervisor ---- */
+/* Every client this pump answers (the t:slim app, and controlX2 on API 4.0) connects from a
+ * resolvable private address; the reader used its public one and was never answered. Connect as
+ * "RPA, else our static random address", identity the static random one: the controller makes an
+ * RPA from our IRK only for a peer on its resolving list, so put the pump there first (identity
+ * address, no peer IRK; a bonded pump is there already, restored from the store, and the add then
+ * fails with 0x12). Either way the pump never sees the public address. */
+static uint8_t connect_addr_type(const ble_addr_t *peer)
+{
+    extern int ble_hs_pvcy_add_entry(const uint8_t *addr, uint8_t addr_type, const uint8_t *irk); /* NimBLE, private header */
+    static const uint8_t no_irk[16];
+    int rc = ble_hs_pvcy_add_entry(peer->val, peer->type, no_irk);
+    if (rc && rc != BLE_HS_HCI_ERR(BLE_ERR_INV_HCI_CMD_PARMS))
+        ESP_LOGW(TAG, "rpa: resolving list add %d", rc);
+    return BLE_OWN_ADDR_RPA_RANDOM_DEFAULT;
+}
+
 static void start_scan(int64_t now)
 {
     struct ble_gap_disc_params p = {.itvl = 160, .window = 48, .passive = 1}; /* 100 ms / 30 ms: low duty */
@@ -741,7 +765,7 @@ static void handle(const ev_t *e, int64_t now)
             /* Pairing and status bursts: 15-30 ms interval, 6 s supervision (report 5.2). */
             struct ble_gap_conn_params cp = {.scan_itvl = 0x10, .scan_window = 0x10, .itvl_min = 12, .itvl_max = 24,
                                              .latency = 0, .supervision_timeout = 600};
-            int rc = ble_gap_connect(S.own_addr_type, &S.target, CONNECT_TIMEOUT_MS, &cp, gap_cb, NULL);
+            int rc = ble_gap_connect(connect_addr_type(&S.target), &S.target, CONNECT_TIMEOUT_MS, &cp, gap_cb, NULL);
             if (rc) {
                 ESP_LOGW(TAG, "connect: %d", rc);
                 link_lost(now);
@@ -779,6 +803,14 @@ static void handle(const ev_t *e, int64_t now)
         S.n_chr = 0;
         S.sc_val = S.sc_cccd = 0;
         S.sc_sent = false;
+        {
+            struct ble_gap_conn_desc d;
+            if (ble_gap_conn_find(S.conn, &d) == 0)
+                ESP_LOGI(TAG, "connected from %s %02x:%02x:%02x:%02x:%02x:%02x, interval %u x 1.25 ms",
+                         (d.our_ota_addr.val[5] & 0xc0) == 0x40 ? "RPA" : d.our_ota_addr.type ? "random" : "public",
+                         d.our_ota_addr.val[5], d.our_ota_addr.val[4], d.our_ota_addr.val[3], d.our_ota_addr.val[2],
+                         d.our_ota_addr.val[1], d.our_ota_addr.val[0], d.conn_itvl);
+        }
         /* Android, under the t:slim app and PumpX2, raises the link to 251-byte packets on every
          * connection, so the pump's 177-byte login replies go out in one packet, not seven. */
         if (ble_gap_set_data_len(S.conn, 251, 2120))
