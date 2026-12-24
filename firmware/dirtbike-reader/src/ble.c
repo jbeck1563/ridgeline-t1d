@@ -95,6 +95,7 @@ static struct {
     bool have_secret;
     char code[7];
     bool have_code;
+    bool fresh_bond_done; /* this code already got its fresh bond */
     /* discovery results (written by the host task before EV_DISC_DONE) */
     uint16_t svc_start, svc_end, h_val[CHR_COUNT], h_cccd[CHR_COUNT];
     uint8_t props[CHR_COUNT]; /* GATT properties: the CCCD value follows them (notify or indicate) */
@@ -245,6 +246,10 @@ static int gap_cb(struct ble_gap_event *event, void *arg)
         return 0; /* accept */
     case BLE_GAP_EVENT_MTU:
         ESP_LOGI(TAG, "MTU %u", event->mtu.value);
+        return 0;
+    case BLE_GAP_EVENT_DATA_LEN_CHG:
+        ESP_LOGI(TAG, "data length: tx %u octets %u us, rx %u octets %u us", event->data_len_chg.max_tx_octets,
+                 event->data_len_chg.max_tx_time, event->data_len_chg.max_rx_octets, event->data_len_chg.max_rx_time);
         return 0;
     case BLE_GAP_EVENT_REPEAT_PAIRING: /* the pump lost our bond: forget ours and re-bond */
         if (ble_gap_conn_find(event->repeat_pairing.conn_handle, &desc) == 0)
@@ -774,6 +779,25 @@ static void handle(const ev_t *e, int64_t now)
         S.n_chr = 0;
         S.sc_val = S.sc_cccd = 0;
         S.sc_sent = false;
+        /* Android, under the t:slim app and PumpX2, raises the link to 251-byte packets on every
+         * connection, so the pump's 177-byte login replies go out in one packet, not seven. */
+        if (ble_gap_set_data_len(S.conn, 251, 2120))
+            ESP_LOGW(TAG, "data length update not started");
+        if (S.have_code && !S.fresh_bond_done) {
+            /* A new code gets a new Bluetooth bond, as the t:slim app made in the full capture;
+             * the pump keeps its old key for us, and accepted a fresh pairing from the phone. */
+            struct ble_gap_conn_desc d;
+            struct ble_store_key_sec k = {0};
+            struct ble_store_value_sec v;
+            S.fresh_bond_done = true;
+            if (ble_gap_conn_find(S.conn, &d) == 0) {
+                k.peer_addr = d.peer_id_addr;
+                bool had = ble_store_read_peer_sec(&k, &v) == 0;
+                ESP_LOGI(TAG, "new code: %s", had ? "deleting the old bond, pairing afresh" : "no old bond");
+                if (had)
+                    ble_store_util_delete_peer(&d.peer_id_addr);
+            }
+        }
         /* Encrypt first, then MTU: every t:slim app and t:connect capture of this pump exchanges the
          * MTU only on the encrypted link, and PumpX2 asks for it after discovery. */
         if (S.have_code)
@@ -987,6 +1011,7 @@ void ride_run(const pairing_t *pairing, const char *code)
     if (code) {
         memcpy(S.code, code, 7);
         S.have_code = true;
+        S.fresh_bond_done = false;
         S.have_secret = false; /* a new code means a new pairing */
         S.pairing_step = "SCANNING";
     }
