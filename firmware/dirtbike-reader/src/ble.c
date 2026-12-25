@@ -1111,6 +1111,7 @@ void ride_run(const pairing_t *pairing, const char *code)
     gpio_isr_handler_add(PIN_BUTTON, on_button, NULL);
     gpio_config(&btn);
     power_riding();
+    power_usb_window(now_ms(), true);
     stack_start();
     set_state(ST_WAIT_SYNC, now_ms() + SYNC_TIMEOUT_MS);
     esp_task_wdt_add(NULL);
@@ -1122,7 +1123,7 @@ void ride_run(const pairing_t *pairing, const char *code)
     int64_t last_draw = 0, last_batt = -60000, last_tick = now_ms(), last_rssi = 0;
     uint32_t last_reading = 0;
     unsigned live = 0;
-    bool low_batt = false, pruned = false, age_drawn = true;
+    bool low_batt = false, pruned = false, age_drawn = true, dumping = false;
     int batt_pct = -1; /* top bar: reader battery %, -1 until the first reading */
     button_t btn_state = {0};
     offreq_t offreq = {0};
@@ -1132,14 +1133,14 @@ void ride_run(const pairing_t *pairing, const char *code)
 
     for (;;) {
         /* The hold-up needs its 100 ms samples (policy.h) to notice a lost battery in time. */
-        bool slow = loop_idle() && !holdup && !btn_irq && !btn_state.down && !off_armed(&offreq, now_ms());
+        bool slow = loop_idle() && !holdup && !dumping && !btn_irq && !btn_state.down && !off_armed(&offreq, now_ms());
         bool got = xQueueReceive(evq, &e, pdMS_TO_TICKS(slow ? 1000 : 100)) == pdTRUE;
         esp_task_wdt_reset();
         int64_t now = now_ms();
         if (got)
             handle(&e, now);
         supervise(now);
-        battflash_poll();
+        dumping = battflash_poll();
 
         if (holdup && holdup_update(&hold, power_battery_present()))
             power_lost_stop();
@@ -1187,6 +1188,7 @@ void ride_run(const pairing_t *pairing, const char *code)
             btn_irq = false;
             gpio_intr_enable(PIN_BUTTON);
         }
+        power_usb_window(now, b == BTN_PRESS);
         bool force = false;
         if (b == BTN_PRESS) { /* short press: full refresh to clear ghosting */
             display_force_full();

@@ -154,7 +154,7 @@ To read it, connect USB, open a serial terminal at 115200 baud (`pio device moni
 | `batlog` | Prints the whole log as CSV, oldest first, then `batlog end, N records`. A full log takes about a minute. The display and the pump link keep running. |
 | `batlog clear` | Erases the log for good and prints `batlog cleared`. Read it out first. |
 
-`pio device monitor` does not show what you type; add `--echo` to see it. Every CSV line starts with `batlog,`, so other log lines are easy to drop: save the terminal output and run `grep '^batlog,' capture.txt > battery.csv`.
+`pio device monitor` does not show what you type; add `--echo` to see it. If the port does not appear when you plug in while riding, press the reader's button once: it keeps USB on for 10 s so the PC can find it. The light-sleep build always needs that press. Every CSV line starts with `batlog,`, so other log lines are easy to drop: save the terminal output and run `grep '^batlog,' capture.txt > battery.csv`.
 
 | Column | Meaning |
 | --- | --- |

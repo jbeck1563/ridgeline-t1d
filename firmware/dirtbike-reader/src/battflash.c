@@ -88,12 +88,12 @@ void battflash_sample(int mv, int pct, bool link, uint32_t pump_s)
     n++;
 }
 
-void battflash_poll(void)
+bool battflash_poll(void)
 {
     static battlog_line_t line;
     uint8_t c;
     if (!part)
-        return;
+        return false;
     /* Straight from the receive FIFO: the console uses this port for output only. */
     while (usb_serial_jtag_ll_rxfifo_data_available() && usb_serial_jtag_ll_read_rxfifo(&c, 1) == 1) {
         enum battlog_cmd cmd = battlog_cmd_feed(&line, (char)c);
@@ -108,7 +108,7 @@ void battflash_poll(void)
         }
     }
     if (dumped < 0)
-        return;
+        return false;
     for (int i = 0; i < DUMP_SLICE && dump_at < dump_end; i++, dump_at++) {
         battlog_rec_t r;
         char row[BATTLOG_CSV_MAX];
@@ -122,4 +122,5 @@ void battflash_poll(void)
         printf("batlog end, %d records\n", dumped);
         dumped = -1;
     }
+    return dumped >= 0;
 }

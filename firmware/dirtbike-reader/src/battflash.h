@@ -11,5 +11,6 @@ void battflash_init(void);
 void battflash_sample(int mv, int pct, bool link, uint32_t pump_s);
 /* A record right now, before a stop. It is in flash when this returns. */
 void battflash_event(enum battlog_event ev, int mv, int pct, bool link, uint32_t pump_s);
-/* Reads the serial commands and prints a running dump in slices; call on every ride loop pass. */
-void battflash_poll(void);
+/* Reads the serial commands and prints a running dump in slices; call on every ride loop pass.
+ * True while a dump runs: call again within 100 ms, or a full log takes minutes. */
+bool battflash_poll(void);
