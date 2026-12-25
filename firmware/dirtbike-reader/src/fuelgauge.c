@@ -1,8 +1,7 @@
 /* MAX17048 fuel gauge on I2C (0x36). Defaults are kept: the ModelGauge model, RCOMP 0x97, the
  * 4 % ALRT threshold (the pin is not used) and hibernate. VCELL is 78.125 uV per bit, SOC 1/256 %.
- * shortcut: RCOMP is not temperature-compensated; the SOC is only for the log and the setup page
- * (the low-battery policy runs on VCELL). Add the datasheet's RCOMP update if SOC is ever shown
- * to the rider. */
+ * shortcut: RCOMP is not temperature-compensated, so the SOC the top bar shows reads off in the
+ * cold (the low-battery policy runs on VCELL). Add the datasheet's RCOMP update if that matters. */
 #include "fuelgauge.h"
 
 #include "board.h"

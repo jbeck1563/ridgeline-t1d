@@ -8,6 +8,7 @@
 
 #define FRESH_MAX_S (6 * 60)  /* age <= 6 min: current */
 #define OLD_MAX_S (15 * 60)   /* 6 < age <= 15 min: outlined, OLD bar; above: value removed */
+#define IOB_FRESH_MS (6 * 60 * 1000) /* IOB is asked with every reading (60 s poll): older shows "--" */
 
 enum link_problem {
     LP_NONE,
@@ -25,6 +26,8 @@ typedef struct {
     enum link_problem problem;
     const char *pairing_step;   /* non-NULL while a code pairing runs: "BONDING", "JPAKE 1/4"... */
     bool low_batt, cold;
+    bool have_batt;   /* batt_pct is known */
+    int batt_pct;     /* reader battery 0-100 %: Rev A from the smoothed voltage, Rev B the fuel gauge */
     bool mmol;
     int low_mgdl;     /* LOW GLUCOSE threshold (setup page), 0 = LOW_DEFAULT_MGDL */
     bool off_armed;   /* one 3 s hold done: a second one turns the reader off */
@@ -55,6 +58,8 @@ typedef struct {
     int arrow;        /* 0 none, 1 double up ... 7 double down (HomeScreenMirror codes) */
     char clock[6];    /* reading time "14:32" on the pump clock, "" if none */
     char now[6];      /* the pump clock now, "" if unknown: a frozen screen shows two clocks */
+    char iob[8];      /* insulin on board "2.4U", "--" if missing or older than IOB_FRESH_MS */
+    char batt[5];     /* reader battery "78%", "" if unknown */
     enum glu_alert alert;
     char age[8];      /* "2m", "" if unknown */
     char bar[28];     /* status bar problem text, or "PUMP OK" */

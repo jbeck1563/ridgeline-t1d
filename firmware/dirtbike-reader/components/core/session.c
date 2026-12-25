@@ -5,7 +5,7 @@
 
 /* Send order when several requests are due: clock and reading first. */
 static const enum req PRIORITY[] = {REQ_TIME_SINCE_RESET, REQ_EGV, REQ_HOME_SCREEN,
-                                    REQ_CGM_STATUS, REQ_API_VERSION, REQ_PUMP_VERSION};
+                                    REQ_CGM_STATUS, REQ_IOB, REQ_API_VERSION, REQ_PUMP_VERSION};
 
 static void logf_(session_t *s, const char *msg)
 {
@@ -68,7 +68,7 @@ void session_end(session_t *s)
 static void on_authed(session_t *s, int64_t now)
 {
     s->authed = true;
-    s->pending = 1u << REQ_TIME_SINCE_RESET | 1u << REQ_EGV | 1u << REQ_HOME_SCREEN | 1u << REQ_CGM_STATUS;
+    s->pending = 1u << REQ_TIME_SINCE_RESET | 1u << REQ_EGV | 1u << REQ_HOME_SCREEN | 1u << REQ_IOB | 1u << REQ_CGM_STATUS;
     if (!s->data->have_api)
         s->pending |= 1u << REQ_API_VERSION | 1u << REQ_PUMP_VERSION;
     s->next_egv_ms = now + EGV_POLL_MS;
@@ -113,6 +113,13 @@ static void on_status(session_t *s, const msg_t *m, int64_t now)
             d->serial = v.serial;
         break;
     }
+    case REQ_IOB:
+        ok = parse_iob(m, &d->iob);
+        if (ok) {
+            d->have_iob = true;
+            d->iob_mono_ms = now;
+        }
+        break;
     default: break;
     }
     if (!ok) /* short or odd cargo: drop it, keep the link (report 10 #10) */
@@ -128,9 +135,9 @@ enum sess_result session_notify(session_t *s, enum chr chr, const uint8_t *pkt, 
         s->qe_events |= ev;
         if (s->authed) {
             if (ev & QE_CGM_CHANGE)
-                s->pending |= 1u << REQ_CGM_STATUS | 1u << REQ_EGV | 1u << REQ_HOME_SCREEN;
+                s->pending |= 1u << REQ_CGM_STATUS | 1u << REQ_EGV | 1u << REQ_HOME_SCREEN | 1u << REQ_IOB;
             if (ev & QE_HOME_SCREEN_CHANGE)
-                s->pending |= 1u << REQ_EGV | 1u << REQ_HOME_SCREEN;
+                s->pending |= 1u << REQ_EGV | 1u << REQ_HOME_SCREEN | 1u << REQ_IOB;
             if (ev & QE_TIME_CHANGE)
                 s->pending |= 1u << REQ_TIME_SINCE_RESET;
             if (ev & QE_COMMS_SUSPENDED)
@@ -196,6 +203,12 @@ enum sess_result session_tick(session_t *s, int64_t now)
     if (s->busy) {
         if (now - s->sent_ms < (s->authed ? REQ_TIMEOUT_MS : AUTH_TIMEOUT_MS))
             return SESS_RUN;
+        if (s->authed && s->inflight == REQ_IOB && s->tries >= 2) {
+            s->busy = false; /* IOB is extra: a pump that never answers it must not cost the reading */
+            s->disabled[REQ_IOB] = true;
+            logf_(s, "IOB unanswered: not asked again");
+            return SESS_RUN;
+        }
         if (!s->authed || s->tries >= 2) {
             logf_(s, s->authed ? "status request timeout" : "auth step timeout");
             return SESS_DROP_TIMEOUT;
@@ -206,7 +219,7 @@ enum sess_result session_tick(session_t *s, int64_t now)
     if (!s->authed)
         return SESS_RUN;
     if (now >= s->next_egv_ms) { /* safety net: a missed event must never freeze the display */
-        s->pending |= 1u << REQ_EGV | 1u << REQ_HOME_SCREEN;
+        s->pending |= 1u << REQ_EGV | 1u << REQ_HOME_SCREEN | 1u << REQ_IOB;
         s->next_egv_ms = now + EGV_POLL_MS;
     }
     if (now >= s->next_tsr_ms) {

@@ -178,6 +178,18 @@ bool parse_pump_version(const msg_t *m, pump_version_t *o)
     return true;
 }
 
+bool parse_iob(const msg_t *m, iob_t *o)
+{
+    if (m->opcode != 0x6D || m->cargo_len < 17)
+        return false;
+    uint32_t mudaliar = u32le(m->cargo), swan = u32le(m->cargo + 12);
+    o->type = m->cargo[16];
+    /* PumpX2's getPumpDisplayedIOB: an unknown type falls back to the larger value */
+    o->milliunits = o->type == 0 ? mudaliar : o->type == 1 ? swan : mudaliar > swan ? mudaliar : swan;
+    o->remaining_s = u32le(m->cargo + 4);
+    return true;
+}
+
 bool parse_error(const msg_t *m, error_resp_t *o)
 {
     if (m->opcode != OP_ERROR_RESPONSE || m->cargo_len < 2)

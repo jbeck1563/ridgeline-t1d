@@ -29,7 +29,8 @@ enum chr {
     X(CURRENT_STATUS, 0x36, 0, TIME_SINCE_RESET)          \
     X(CURRENT_STATUS, 0x38, 0, HOME_SCREEN)               \
     X(CURRENT_STATUS, 0x50, 0, CGM_STATUS)                \
-    X(CURRENT_STATUS, 0x54, 0, PUMP_VERSION)
+    X(CURRENT_STATUS, 0x54, 0, PUMP_VERSION)              \
+    X(CURRENT_STATUS, 0x6C, 0, IOB)
 
 enum req {
 #define X(c, op, len, name) REQ_##name,
@@ -96,6 +97,8 @@ typedef struct { uint8_t trend_icon; uint8_t alert_icon; } hsm_t;
 typedef struct { uint8_t session_state; uint8_t tx_battery; } cgm_status_t;
 typedef struct { uint16_t major, minor; } api_version_t;
 typedef struct { uint32_t serial; } pump_version_t;
+/* ControlIQIOBResponse: the IOB the pump shows, in milliunits, for its IOB type (0 Mudaliar, 1 Swan 6 h). */
+typedef struct { uint32_t milliunits, remaining_s; uint8_t type; } iob_t;
 typedef struct { uint8_t request_opcode, error_code; } error_resp_t;
 
 bool parse_egv(const msg_t *m, egv_t *o);
@@ -104,6 +107,7 @@ bool parse_hsm(const msg_t *m, hsm_t *o);
 bool parse_cgm_status(const msg_t *m, cgm_status_t *o);
 bool parse_api_version(const msg_t *m, api_version_t *o);
 bool parse_pump_version(const msg_t *m, pump_version_t *o);
+bool parse_iob(const msg_t *m, iob_t *o);
 bool parse_error(const msg_t *m, error_resp_t *o);
 
 /* Qualifying event bits (report 3.1). */

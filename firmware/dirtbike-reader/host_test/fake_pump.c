@@ -143,6 +143,16 @@ static void status(fake_pump_t *p, const msg_t *m)
     case 0x50: c[0] = 2; c[9] = 3; len = 10; break;
     case 0x20: c[0] = 3; c[2] = 5; len = 4; break;
     case 0x54: c[16] = 0x39; c[17] = 0x30; len = 48; break;
+    case 0x6C:
+        if (p->iob_silent)
+            return;
+        memcpy(c, &p->iob_mudaliar, 4);
+        memcpy(c + 12, &p->iob_swan, 4);
+        c[4] = 0x10; /* time remaining 0x0e10 = 3600 s */
+        c[5] = 0x0e;
+        c[16] = 1;
+        len = 17;
+        break;
     default: return;
     }
     notify(p, CHR_CURRENT_STATUS, (uint8_t)(m->opcode + 1), m->txid, c, len);

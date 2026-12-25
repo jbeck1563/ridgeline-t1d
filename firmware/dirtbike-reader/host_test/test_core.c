@@ -164,6 +164,7 @@ static const char *const PX_NAME[REQ_COUNT] = {
     [REQ_API_VERSION] = "ApiVersionRequest", [REQ_EGV] = "CurrentEGVGuiDataRequest",
     [REQ_TIME_SINCE_RESET] = "TimeSinceResetRequest", [REQ_HOME_SCREEN] = "HomeScreenMirrorRequest",
     [REQ_CGM_STATUS] = "CGMStatusRequest", [REQ_PUMP_VERSION] = "PumpVersionRequest",
+    [REQ_IOB] = "ControlIQIOBRequest",
 };
 
 static enum chr px_chr(enum px_chr c)
@@ -198,7 +199,7 @@ static void test_safety(void)
             CHECK(!req_allowed(c, x->opcode));
         }
     }
-    CHECK(control_or_signed == 65); /* report section 6: 65 on CONTROL or signed */
+    CHECK(control_or_signed == 69); /* report section 6: 65 on CONTROL or signed at 6c3f824c; 79360d46 adds 4 */
     CHECK(insulin == 14);
     /* Every named denylist entry exists in PumpX2 and is rejected. */
     for (size_t d = 0; d < sizeof DENYLIST / sizeof DENYLIST[0]; d++) {
@@ -434,6 +435,8 @@ static void test_session(void)
     /* Full pairing, then the status schedule. */
     pump_init(&pump, code, NULL);
     pump.err_opcode = 0x38; /* HomeScreenMirror answered with ErrorResponse 6 */
+    pump.iob_mudaliar = 2100;
+    pump.iob_swan = 2350;
     static link_t l;
     l = (link_t){&pump, 0};
     session_io_t io = {io_write, io_qe, NULL, &l, host_rng, NULL};
@@ -461,6 +464,9 @@ static void test_session(void)
     CHECK(pump.requests[0x50] == 2 && pump.requests[0x36] == 1 && pump.requests[0x20] == 1);
     CHECK(pump.qe_clears == 1);
     CHECK(pump.writes_control == 0);
+    /* IOB: the value the pump shows for its type (Swan 6 h), asked with every reading */
+    CHECK(d.have_iob && d.iob.milliunits == 2350 && d.iob.type == 1 && d.iob.remaining_s == 3600);
+    CHECK(pump.requests[0x6C] == 5);
     session_end(&s);
     pump_free(&pump);
 
@@ -470,6 +476,15 @@ static void test_session(void)
     r = run(&s, &pump, &d, NULL, secret, &now, now + 5000, &paired);
     CHECK(r == SESS_RUN && pump.authed && !paired);
     CHECK(pump.requests[0x20] == 0); /* ApiVersion cached */
+    pump_free(&pump);
+
+    /* A pump that never answers ControlIQIOB keeps the link and the readings: IOB is dropped. */
+    pump_init(&pump, code, secret);
+    pump.iob_silent = true;
+    pump.mgdl = 140;
+    r = run(&s, &pump, &d, NULL, secret, &now, now + 70000, &paired);
+    CHECK(r == SESS_RUN && s.disabled[REQ_IOB] && pump.requests[0x6C] == 2);
+    CHECK(d.egv.mgdl == 140 && pump.requests[0x22] >= 2);
     pump_free(&pump);
 
     /* Wrong stored secret: step 4 mismatch, the only reason to erase it. */
@@ -696,6 +711,32 @@ static void test_view(void)
     view_compute(&in, now, &v);
     CHECK(!strcmp(v.digits, "223"));
     in.mmol = true;
+    /* IOB: one decimal, rounded half up; "--" when missing or older than IOB_FRESH_MS (6 min). */
+    CHECK(!strcmp(v.iob, "--"));
+    d.have_iob = true;
+    d.iob = (iob_t){.milliunits = 2350, .type = 1};
+    d.iob_mono_ms = now;
+    view_compute(&in, now, &v);
+    CHECK(!strcmp(v.iob, "2.4U") && v.current);
+    d.iob.milliunits = 2349;
+    view_compute(&in, now, &v);
+    CHECK(!strcmp(v.iob, "2.3U"));
+    d.iob.milliunits = 0;
+    view_compute(&in, now + IOB_FRESH_MS, &v);
+    CHECK(!strcmp(v.iob, "0.0U"));
+    view_compute(&in, now + IOB_FRESH_MS + 1, &v);
+    CHECK(!strcmp(v.iob, "--"));
+    d.have_iob = false;
+    /* Reader battery in the top bar: "" until the first reading, then clamped 0..100. */
+    CHECK(!strcmp(v.batt, ""));
+    in.have_batt = true;
+    in.batt_pct = 78;
+    view_compute(&in, now, &v);
+    CHECK(!strcmp(v.batt, "78%"));
+    in.batt_pct = 104;
+    view_compute(&in, now, &v);
+    CHECK(!strcmp(v.batt, "100%"));
+    in.have_batt = false;
 
     view_compute(&in, now + 4 * 60000, &v); /* age exactly 6 min: still current */
     CHECK(v.current && !v.outlined && !strcmp(v.age, "6m"));
@@ -1107,7 +1148,9 @@ static void test_screens(const char *dir)
     for (int i = 0; i < 24; i++)
         if (i < 10 || i > 13) /* a link-loss gap */
             ride_add(&ride, d.egv.reading_time - (uint32_t)(23 - i) * 300, (uint16_t)(150 + i * 4 + (i % 3) * 6));
-    ui_in_t in = {.pump = &d, .link_up = true, .mmol = true};
+    d.have_iob = true; /* 12.4 U: the widest IOB the bar must hold beside the age and PUMP OK */
+    d.iob = (iob_t){.milliunits = 12400, .type = 1};
+    ui_in_t in = {.pump = &d, .link_up = true, .mmol = true, .have_batt = true, .batt_pct = 100};
     view_t v;
     int64_t pn = d.clock_pump;
     struct { const char *name; int64_t dt; int arrow; bool link; int status; int mgdl; int icon; enum glu_alert want; } cases[] = {
@@ -1147,6 +1190,26 @@ static void test_screens(const char *dir)
     d.egv.mgdl = 223;
     d.egv.status = EGV_VALID;
     d.hsm.alert_icon = 255;
+    /* IOB sits in the top bar between the reading age and PUMP OK, and gives way to a long bar. */
+    view_compute(&in, 0, &v);
+    CHECK(!strcmp(v.iob, "12.4U") && !strcmp(v.batt, "100%") && !strcmp(v.bar, "PUMP OK"));
+    render_main(&fb, &v, &ride, pn, 0);
+    int lit = 0;
+    for (int x = 175; x < FB_W - 9 - 82 - 2; x++) /* after the widest IOB, before PUMP OK: the battery */
+        for (int y = 3; y < 18; y++)
+            lit += pix(&fb, x, y);
+    CHECK(lit > 0);
+    in.link_up = false;
+    in.link_down_since_ms = -12 * 60000;
+    view_compute(&in, 0, &v);
+    CHECK(!strcmp(v.bar, "NO PUMP LINK 12m") && !strcmp(v.iob, "12.4U"));
+    render_main(&fb, &v, &ride, pn, 0);
+    lit = 0;
+    for (int x = 70; x < FB_W - 9 - (16 * 12 - 2) - 2; x++) /* after the clock, before the bar */
+        for (int y = 0; y < 20; y++)
+            lit += !pix(&fb, x, y); /* the bar is inverted: dark text on black would be 0 */
+    CHECK(lit == 0);
+    in.link_up = true;
     in.off_armed = true; /* first 3 s hold */
     view_compute(&in, 0, &v);
     render_main(&fb, &v, &ride, pn, 0);
