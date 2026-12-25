@@ -216,7 +216,7 @@
   <rect x="400" y="200" width="150" height="60" rx="8" class="box"/><text x="412" y="225" class="t">USB-C socket</text><text x="412" y="244" class="s">5 V + USB data</text>
   <rect x="600" y="210" width="160" height="240" rx="8" class="box"/><text x="614" y="236" class="t">ESP32-S3R8</text><text x="614" y="256" class="s">16 MB flash</text>
   <rect x="810" y="210" width="140" height="140" rx="8" class="box"/><text x="822" y="236" class="t">E-paper 2.9 in</text><text x="822" y="256" class="s">SSD1680</text><text x="822" y="274" class="s">DEPG0290BNS800F6</text><text x="822" y="300" class="s">powered by Ve_3V3</text>
-  <rect x="400" y="300" width="150" height="55" rx="8" class="box"/><text x="412" y="324" class="t">User button</text><text x="412" y="342" class="s">on the board edge</text>
+  <rect x="400" y="300" width="150" height="55" rx="8" class="box"/><text x="412" y="324" class="t">User button</text><text x="412" y="342" class="s">on the underside</text>
   <rect x="400" y="385" width="150" height="62" rx="8" class="box"/><text x="412" y="408" class="t">Battery divider</text><text x="412" y="426" class="s">R13 390k / R15 100k</text><text x="412" y="440" class="s">from VBAT</text>
   <rect x="400" y="475" width="150" height="55" rx="8" class="box"/><text x="412" y="499" class="t">Header P4</text><text x="412" y="517" class="s">pin 35 = GPIO17</text>
   <!-- factory traces -->
@@ -429,7 +429,7 @@
   <text x="576" y="76" class="t">Through the case wall</text>
   <text x="576" y="98" class="s">TPU boot (button_boot_TPU.stl), outside, silicone under flange</text>
   <text x="576" y="118" class="s">→ PETG plunger (button_plunger.stl), inside</text>
-  <text x="576" y="138" class="s">→ paddle on the board's GPIO21 user button</text>
+  <text x="576" y="138" class="s">→ its ramp lifts the GPIO21 button on the board's underside</text>
   <!-- battery sense -->
   <text x="960" y="230" class="pl plr" text-anchor="end">VBAT (JP1 pin 1)</text>
   <line x1="820" y1="240" x2="625" y2="240" class="w r fac"/>
@@ -463,10 +463,10 @@
   <li><b>Pane.</b> Cut the polycarbonate with the template. Foam tape around the window on the lip inside the lid's pocket, outside the window; press the pane in from inside. Optional silicone bead around its edge.</li>
   <li><b>Anti-glare film.</b> 33 x 71 mm, rounded corners, on the pane's outer face through the window.</li>
   <li><b>Gasket.</b> 3 mm EPDM strip into the lid groove, not stretched, glued in. Butt-join the ends with CA on a long side.</li>
-  <li><b>Button.</b> Before the board: plunger rod through the keyed hole from inside, pointed side up (it only fits paddle-up). TPU boot in the outside counterbore with a ring of silicone under its flange.</li>
+  <li><b>Button.</b> Before the board: plunger rod through the keyed hole from inside, pointed side up (it only fits ramp-up). TPU boot in the outside counterbore with a ring of silicone under its flange, its nub glued to the rod's end with a drop of gel CA: the boot pulls the plunger back.</li>
   <li><b>Hold-up</b> <span class="opt">OPTIONAL</span>. Lay C1 (1.5 F) on its side in the hold-up bay (USB-end corner, button side), leads toward the board, and the perfboard flat on top of it; fix each with a strip of foam tape. See <a href="#holdup">section 6</a>.</li>
   <li><b>Battery.</b> <span style="color:var(--red)">Polarity checked</span> (section 5). Foam-tape the cell to the floor between the fences, against the FPC-end pillars, lead toward the USB end. Press the twisted lead into the floor clip with a 10–15 mm slack loop.</li>
-  <li><b>Board.</b> EPDM pad on each pillar top. Plug the <span style="color:var(--red)">battery lead</span> into JP1 and the <span style="color:var(--org)">jack's FPC plug</span> into the board's USB-C socket. Lower the board face up; the chamfered pegs lead into the four mounting slots. Check that pressing the boot clicks the user button. Lock the battery plug with hot glue or silicone. Hold the display ribbon down with hot glue or Kapton.<br><b>Now flash and test (sections 10 and 11).</b></li>
+  <li><b>Board.</b> EPDM pad on each pillar top. Plug the <span style="color:var(--red)">battery lead</span> into JP1 and the <span style="color:var(--org)">jack's FPC plug</span> into the board's USB-C socket. Lower the board face up; the chamfered pegs lead into the four mounting slots. Hold the board down at the USB end and check that pressing the boot clicks the user button and that it releases. Lock the battery plug with hot glue or silicone. Hold the display ribbon down with hot glue or Kapton.<br><b>Now flash and test (sections 10 and 11).</b></li>
   <li><b>USB-end clamp.</b> Lay <code>usb_clamp</code> across the board's USB end, flat face up: the two peg tips in its slots, its end finger over the board's end at the antenna corner. The closed pane presses it onto the board's corners.</li>
   <li><b>Desiccant.</b> Sachet into the pocket in the USB-end corner on the antenna side.</li>
   <li><b>Lid.</b> <code>USB END</code> mark at the jack end. Six M3 x 14 screws, a small drop of purple threadlocker on the tips only (keep it off the plastic and pane). Tighten in a cross pattern until the lid lands on the rim. Do not overtighten.</li>
@@ -519,7 +519,7 @@ pio device monitor                # logs, 115200 baud</code></pre>
 <tr><td>Nothing on the screen, no log</td><td>Battery plug reversed, loose, or cell flat / protection tripped</td><td>Unplug. Check polarity with a meter. Charge over USB. Re-seat and lock the plug.</td></tr>
 <tr><td>Image upside down</td><td>Panel orientation</td><td>Set <code>EPD_FLIP</code> to 1 in <code>src/epd.c</code>, re-flash.</td></tr>
 <tr><td>Upload fails</td><td>Charge-only cable, panel jack without data lines, or the wrong env</td><td>Data cable; plug straight into the board with the lid open; use <code>pio run -t upload</code> (env <code>e290</code>). The board has RST and BOOT buttons beside the user button if a manual boot mode is needed <span class="confirm">CONFIRM</span>.</td></tr>
-<tr><td>Button does nothing</td><td>Plunger not reaching the button</td><td>Check the plunger and boot seat; check GPIO21 goes low on press.</td></tr>
+<tr><td>Button does nothing</td><td>Plunger wedge too low or too high for the button</td><td>Check the plunger and boot seat; check GPIO21 goes low on press. Then see Button fit in the enclosure README.</td></tr>
 <tr><td>Battery voltage looks wrong; calibration refused</td><td>Meter read at the wrong point, or a wiring fault</td><td>Measure at the board's battery connector. Scale must land in 4.0–6.0.</td></tr>
 <tr><td><code>OFF - BATTERY</code> too early or late</td><td>Low-battery cut (3450 mV, resume 3600 mV)</td><td>Charge. If the cell protection trips first, raise <code>VBAT_LOW_MV</code> in <code>policy.h</code>.</td></tr>
 <tr><td><code>POWER LOST</code> at every boot</td><td>Hold-up ticked as fitted without the hardware, or the sense wire is off GPIO17</td><td>Hold the button while powering on (skips the check), untick <b>fitted</b>, or fix the P4 pin 35 wire.</td></tr>

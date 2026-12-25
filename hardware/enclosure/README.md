@@ -14,7 +14,7 @@ Everything is generated from one parametric file, [`enclosure.scad`](enclosure.s
 
 | File | Part | Material | Qty |
 |---|---|---|---|
-| `stl/body.stl` | Case body: E290 on four pillars with EPDM pads, chamfered locating pegs, battery behind it on foam tape, battery fences, pigtail clip, gasket ridge, six insert holes for the lid, four blind insert bosses underneath for the mount adapter. USB end wall: D-hole (15.8 mm dia, 15 mm flat, flat at the top) for the IP67 USB-C panel jack, counterbored inside to a 3 mm wall for the nut. Bottom long wall: 3 mm hole for the adhesive vent, keyed hole for the button plunger. Floor ribs closing the hold-up bay and the desiccant pocket at the USB end | PETG HF | 1 |
+| `stl/body.stl` | Case body: E290 on four pillars with EPDM pads, chamfered locating pegs, battery behind it on foam tape, battery fences, pigtail clip, gasket ridge, six insert holes for the lid, four blind insert bosses underneath for the mount adapter. USB end wall: D-hole (15.8 mm dia, 15 mm flat, flat at the top) for the IP67 USB-C panel jack, counterbored inside to a 3 mm wall for the nut. Bottom long wall: 3 mm hole for the adhesive vent, keyed hole for the button plunger, with a guide shelf under it inside. Floor ribs closing the hold-up bay and the desiccant pocket at the USB end | PETG HF | 1 |
 | `stl/body_no_jack.stl` | Body without the jack hole, for building before the jack arrives. Charging then means opening the lid | PETG HF | (1) |
 | `stl/lid.stl` | Screw-on front bezel: window 34 x 72 mm with a 45 degree flare to the outer face, pocket for the 45 x 85 x 3 mm pane (fitted from inside), gasket groove, recess over the e-paper, `USB END` mark on the inner face; flat outer face | PETG HF, light colour | 1 |
 | `stl/usb_clamp.stl` | USB-end board clamp: a bar that lies across the board's USB end beside the glass, located by the two peg tips and the board's end, and clamped by the pane | PETG HF | 1 |
@@ -22,7 +22,7 @@ Everything is generated from one parametric file, [`enclosure.scad`](enclosure.s
 | `stl/amps_base.stl` | AMPS base plate, 30 x 38 mm pattern, grommet holes, two ears with flat friction faces and breakaway grooves at their roots, M5 nut trap | PETG HF | 1 |
 | `stl/amps_base_8-32_no_grommets.stl` | Base variant: plain #8-32 clearance holes, no grommets | PETG HF | (1) |
 | `stl/button_boot_TPU.stl` | Sealed boot over the GPIO21 user button: flange, 45 degree cone, nub that presses the plunger | TPU 95A | 1 |
-| `stl/button_plunger.stl` | Keyed plunger from the boot to the user button: its rod has a pointed top and fits the wall only paddle-up | PETG HF | 1 |
+| `stl/button_plunger.stl` | Keyed wedge plunger from the boot to the user button on the underside of the board: pushed in, its ramp lifts the button. The rod has a pointed top and fits the wall only ramp-up | PETG HF | 1 |
 | `stl/visor.stl` | Optional clip-on sun visor, one segment. Clips onto the top long edge between two screw lobes; the lid stays flat | PETG HF | (2) |
 | `stl/pane_template.stl`, `stl/pane_template.svg` | Cut template for the pane: outer line = pane, inner opening = window (keep tape outside it). Print the STL, or print the SVG at 100 % | any | 1 |
 
@@ -68,7 +68,7 @@ Bambu Lab P1S, 0.4 mm nozzle, textured PEI plate (PETG bonds too well to smooth 
 | `mount_adapter.stl` | The face that meets the body | Tongue and lanyard lug stand up; the pivot and lug holes are teardrops |
 | `amps_base.stl` | Plate underside | Ears up; pivot hole teardrop, nut trap vertex up. Always print it this way: the breakaway grooves only work as the weak link with the layer lines across the ear roots |
 | `button_boot_TPU.stl` | Flange | **TPU 95A** (Bambu TPU 95A HF or similar, external spool, not the AMS), 100 % infill, 0.20 mm layers |
-| `button_plunger.stl` | Paddle | 100 % infill |
+| `button_plunger.stl` | Blunt nose of the wedge | Rod stands up. 100 % infill, 0.12 mm layers for a smooth ramp |
 | `visor.stl` | One end (the profile) | Straight extrusion. Print two |
 | `pane_template.stl` | Flat | Or print `pane_template.svg` at 100 % on paper |
 
@@ -95,16 +95,35 @@ The order matters in two places: the plunger goes in before the board, and the c
 4. **Pane.** Cut the polycarbonate with the template (score and snap, or a fine saw; keep the protective film on until the end). Run 0.8 mm foam tape around the window on the lip inside the lid's pane pocket, keeping it outside the window, and press the pane in from the inside onto the tape. Water pressure pushes the pane onto this seal. A thin bead of neutral-cure silicone around the pane edge, inside the pocket, adds a second seal.
 5. **Anti-glare film.** Cut a piece of matte screen-protector film 0.5 mm inside the template's inner opening (33 x 71 mm, round the corners) and apply it to the pane's outer face through the window. It is the tear-off: peel it and fit a new one when it is scratched or muddy.
 6. **Gasket.** Cut a 3 mm wide strip from the EPDM sponge. Lay it into the lid's groove without stretching it and fix it there: use adhesive-backed strip, or a few dots of contact adhesive or CA along the groove floor. A gasket glued into the lid cannot fall out or twist when the lid is off, which is the usual reason a re-closed case leaks. Butt-join the ends with a dot of CA, with the joint on a long side away from a corner.
-7. **Button (optional, `button21 = true`).** Before the board: push the plunger's rod through the keyed hole in the bottom long wall from inside. The rod's pointed side goes up, so it only fits with the paddle standing up toward the board's buttons. Seat the TPU boot in the counterbore outside, nub inward, with a ring of silicone under its flange.
+7. **Button (optional, `button21 = true`).** Before the board: push the plunger's rod through the keyed hole in the bottom long wall from inside. The rod's pointed side goes up, so it only fits with the wedge's ramp facing up, toward the underside of the board; the wedge lies on the guide shelf. Put a smear of silicone grease on the ramp and under the wedge (not on the rod's end). Seat the TPU boot in the counterbore outside, nub inward, with a ring of silicone under its flange, and **glue its nub to the rod's end** with a drop of gel CA (keep it out of the hole). The boot is the return spring: the ramp is too shallow for the button to push the plunger back, so an unglued plunger can stay in and hold the button down. Once cured, push the boot in and let go: the wedge must come back until its shoulders are about 0.4 mm from the wall.
 8. **Hold-up (optional, G9).** Lay C1 on its side in the hold-up bay (USB-end corner, button side), the two cells one above the other against the long wall, leads toward the board, on a strip of foam tape; the perfboard lies flat on top of it on another strip. Wire it as in `hardware/holdup/README.md`.
 9. **Battery.** Stick the battery to the floor with foam tape, between the fences, against the FPC-end pillars and bosses, pigtail toward the USB end. Fit the lead into the floor clip (see Battery connector).
-10. **Board.** Put an EPDM pad (about 3 x 4 mm) on each of the four pillar tops beside the peg. Plug the battery lead into the board's socket and the jack's FPC lead into the board's USB-C socket, then lower the board face up onto the pillars: the chamfered peg tips lead into the four mounting slots. Check that the plunger's paddle sits between the wall and the user button and that pushing the boot clicks the button. Lock the battery plug (see Battery connector). Keep the display ribbon at the FPC end free of the wall; a dab of hot glue or Kapton holds it down against vibration.
+10. **Board.** Put an EPDM pad (about 3 x 4 mm) on each of the four pillar tops beside the peg. Plug the battery lead into the board's socket and the jack's FPC lead into the board's USB-C socket, then lower the board face up onto the pillars: the chamfered peg tips lead into the four mounting slots. The wedge must end up under the edge of the user button (the middle one, marked 21) without touching it. Hold the board down with a finger at the USB end (the wedge pushes it up, and only the closed lid holds it down) and push the boot: the button must click at about 1.5 mm of boot travel, before the boot is flush, and release when you let go. If it does not, see Button fit. Check it again with the lid on. Lock the battery plug (see Battery connector). Keep the display ribbon at the FPC end free of the wall; a dab of hot glue or Kapton holds it down against vibration.
 11. **USB-end clamp.** Lay the clamp across the board's USB end, flat face up: the two USB-end peg tips go into the slots in its feet and its end finger hooks over the board's end at the antenna-side corner. It must not touch the glass (0.5 mm gap by design): the glass position is by eye, so if the foot lies on the glass, correct `panel_x0` and reprint the clamp. The closed lid's pane presses it onto the board's corners, so these corners are clamped like the FPC-end ones (which the lid clamps directly).
 12. **Desiccant.** Drop the sachet into the pocket in the USB-end corner on the antenna side (between the floor rib, the end wall and the long wall).
 13. **Lid.** The `USB END` mark on the inner face goes at the jack end; the other way round, the locating pegs stop the lid from landing. Screw it on with six M3 x 14 with a small drop of low-strength threadlocker on the thread tips only (keep it off the plastic and the pane: anaerobic threadlockers can crack polycarbonate). Tighten in a cross pattern until the lid lands on the rim. The landing sets the gasket compression (3 mm to 2 mm) and clamps the board onto the EPDM pads (3 mm compressed to 2 mm): at the FPC end by the lid's two flat corners, at the USB end through the pane and the clamp. Do not overtighten.
 14. **Mount.** Screw the mount adapter under the body with four M3 x 14; the heads sit on the adapter's underside. Fit the grommets into the AMPS base and screw it to the perch. Put the M5 nyloc nut into the hex trap, slide the adapter tongue between the base ears, push the M5 x 25 bolt (washer under its head) through, set the tilt and tighten until the case holds its angle over bumps. Mark the nut and the ear with a paint line so you can see if it turns.
 15. **Lanyard.** Loop the cable or cord through the lug on the mount adapter and around the handlebar, with just enough slack for the tilt joint. If the mount breaks, the case hangs on the lanyard instead of falling.
 16. **Visor (optional).** Push each visor segment onto the top long edge (the antenna side), between two screw lobes, until the lower jaw clicks under the rim. If one works loose on rough ground, put a strip of foam tape inside its upper jaw.
+
+## Button fit
+
+![Section through the user button: at rest and clicked](images/button_wedge.png)
+
+The user button (red) is on the underside of the board and is pressed up, toward the PCB. The boot pushes the wedge in, and its ramp lifts the button.
+
+- **Ramp.** The first part is at 45 degrees and only closes the gap. The part that presses is at 15 degrees (`wedge_ang`), because the switch body starts about 0.5 mm nearer the wall than its actuator and stands only about 0.5 mm behind the actuator's face: a 45 degree ramp would hit the body before the button clicked.
+- **Travel.** By design it clicks at 1.5 mm of boot travel. A full press (2.6 mm) lifts 0.54 mm, against 0.25 mm of switch travel. The spare covers about 0.2 mm of error in `btn_h`.
+- **Forces.** The rod's hole and the guide shelf, which ends 0.7 mm short of the actuator, take the down force. The board cannot lift: the closed lid already clamps it at all four corners (directly at the FPC end, through the pane and the clamp at the USB end). Press until it clicks, not harder: past the click only the switch stops your thumb.
+
+If the button does not click, or is held down at rest, change one value, run `render.sh` and `check.sh`, and reprint **only the plunger**:
+
+| What you see | Change |
+|---|---|
+| The boot goes in fully, no click | The button is shorter than modelled: lower `btn_h` by 0.2 |
+| It stops early without a click, or clicks at rest | The button is taller: raise `btn_h` by 0.2 |
+
+Better: measure from the PCB back to the button's face and set `btn_h` to that.
 
 ## Charging and service
 
@@ -152,12 +171,13 @@ Sources for the E290 values:
 
 - **Heltec drawing:** the image in the HT-VME290 datasheet Rev 1.0 (May 2023), section 4 "Physical dimensions", PDF page 11.
 - **DKE drawing:** the panel maker's DEPG0290BNS800F6 V2.1 specification, page 6.
+- **V0.3.1 photos:** the ruler photos in Heltec's FCC report ([HT-VME290 FCC ID archive](https://resource.heltec.cn/download/HT-VME290/CT), "EUT Photos") and the back view on the [product page](https://heltec.org/project/vision-master-e290), scaled to the board outline, about +/- 0.2 mm.
 - **By eye:** seen on the real board, not measured.
 - **Estimate:** from product photos or inference, marked `UNCONFIRMED` in `enclosure.scad`.
 
 Measure the estimates on your board and parts with calipers and edit the parameter before printing; then run `render.sh` and `check.sh`.
 
-**Check the slots first.** The Heltec drawing shows an older board layout (battery socket near the middle) than the V0.3.1 board in the product photos (battery socket at the USB end), and on those photos the slots scale to about 0.6 mm nearer the board's ends and long edges. The case follows the drawing. Before the full print, measure the slot centres on your board: 83.62 x 28.99 mm apart in the drawing, about 84.8 x 30.2 mm scaled from the photos. If yours differ from the drawing, set `slot_x` and `slot_cy`, and keep the peg (`slot_y`, `peg_y`) inside the slot and clear of the battery socket.
+**Check the slots first.** The Heltec drawing shows an older board layout (battery socket near the middle) than the V0.3.1 board in the product photos (battery socket at the USB end), and on those photos the slots scale to about 0.6 mm nearer the board's ends and long edges. The case follows the drawing. Before the full print, measure the slot centres on your board: 83.62 x 28.99 mm apart in the drawing, about 84.8 x 30.2 mm scaled from the product photos. Two later checks land in between, at about 84.0-84.3 x 30.0 mm: the FCC report's photos, and the locating pins of a case made for this board ([Epook case](https://github.com/Marsara54/epook/tree/HEAD/case) by Marsara54, CC BY 4.0: 84.0 x 30.0). If yours differ from the drawing, set `slot_x` and `slot_cy`, and keep the peg (`slot_y`, `peg_y`) inside the slot and clear of the battery socket.
 
 | Parameter | Default | What it is | Source |
 |---|---|---|---|
@@ -175,8 +195,12 @@ Measure the estimates on your board and parts with calipers and edit the paramet
 | `ant_x0`, `ant_x1`, `ant_y0` | 67, 84, 30 | 2.4 GHz spring antenna zone, top edge at the USB end | Estimate |
 | `jst_x0` .. `jst_y1` | 81.8–87, 4.2–12.5 | Battery socket (1.25 mm 2-pin) on the PCB back | Estimate |
 | `usb_cy` | 18.5 | USB-C centre across the USB end | Estimate |
-| `btn_x` | 62.5, 69.2, 76.6 | RST, user button (GPIO21), BOOT along the bottom edge | Estimate |
-| `btn_z`, `btn_face_y` | -1.0, -0.5 | Button height relative to the PCB back, and how far its actuator stands past the board edge | Estimate |
+| `btn_x` | 63.1, 70.0, 76.8 | RST, user button (GPIO21), BOOT along the bottom edge | Estimate: V0.3.1 photos |
+| `btn_h` | 2.5 | PCB back to the button's face. The plunger tolerates about 0.2 mm of error, so measure this one | Estimate: V0.3.1 photos, about 2.4 |
+| `btn_prot` | 0.5 | How far the actuator stands proud of the switch body | Estimate: typical part |
+| `btn_travel` | 0.25 | Actuator travel to the click | Estimate: typical part |
+| `btn_act_y`, `btn_act_w`, `btn_act_l` | 1.65, 3.0, 2.0 | Actuator centre from the bottom long edge, and its size along and across the board | Estimate: V0.3.1 photos |
+| `btn_body_w`, `btn_body_y0`, `btn_body_y1` | 4.0, 0.15, 3.15 | Switch body: length along the board, and its two sides from the bottom long edge | Estimate: V0.3.1 photos |
 | `hdr_x0`, `hdr_l` | 4.1, 51.36 | Start and length of the 2 x 20 header on the PCB back | Length: Heltec drawing. Start: estimate, scaled off it |
 | `jack_wall` | 3.0 | Wall thickness left at the jack by the inside counterbore: set it inside your jack's panel-thickness range | Estimate |
 | `jack_nut_d`, `jack_nut_t` | 20, 3 | Jack nut across corners and thickness | Estimate |
@@ -191,7 +215,7 @@ The board's 2.4 GHz antenna is a spring antenna on the top edge at the USB end. 
 
 ## Rev B board
 
-`board = "revb"` sizes the case for the custom board in [../rev-b](../rev-b/README.md) (100 x 37 mm, parts on the battery side, panel bonded to the other side). The STLs are in `stl/revb/` (body, lid, visor, plunger, mount adapter, pane template); the button boot and the AMPS base are the same as for the E290.
+`board = "revb"` sizes the case for the custom board in [../rev-b](../rev-b/README.md) (100 x 37 mm, parts on the battery side, panel bonded to the other side). The STLs are in `stl/revb/` (body, lid, visor, plunger, mount adapter, pane template); the button boot and the AMPS base are the same as for the E290. Its user button (SW1) is pressed sideways, so its plunger has a flat paddle instead of the wedge.
 
 - **Board fixing.** No slots or pegs: a foam pad on a pillar under each corner and the lid on top clamp the board's corners, and an L-shaped fence at each corner locates it (0.25 mm clearance). The board keeps parts out of a 3.2 mm square at each corner for this.
 - **Size.** 135.6 x 59.6 x 24.5 mm body, lid 8.1 mm. The board is 12 mm longer than the E290, and the end wall is set by the IP67 jack's nut, so the case is about 4 mm taller.
@@ -209,7 +233,7 @@ openscad -D 'part="body"' -D 'usb_panel="none"' -o body_no_jack.stl hardware/enc
 ```
 
 - `hardware/enclosure/render.sh` regenerates every STL (Rev B ones in `stl/revb/`), the pane SVG and the PNG previews (`images/print_*.png` show each part as it sits on the plate).
-- `hardware/enclosure/check.sh` intersects the parts with each other and with models of the board, battery, USB-C jack and plug, hold-up bay, desiccant sachet, pane and screws, and fails if any pair overlaps; it also checks that the USB-end clamp touches both the board and the pane, and turns the case through -30 to 55 degrees of tilt against the AMPS base (at 60 degrees the body meets the base plate). It first runs a self-test that a known overlap is reported, so a broken OpenSCAD setup cannot pass silently. It runs every test for both boards (`board = "e290"` and `"revb"`), then runs `overhang.py` on every STL in `stl/` and `stl/revb/` and fails if one, as exported, has a downward face above the first layer steeper than 45 degrees from vertical, or a flat roof longer than 10 mm. Run it after any parameter change, after `render.sh`.
+- `hardware/enclosure/check.sh` intersects the parts with each other and with models of the board, battery, USB-C jack and plug, hold-up bay, desiccant sachet, pane and screws, and fails if any pair overlaps; it also checks that the USB-end clamp touches both the board and the pane, moves the button wedge from rest to full stroke (clear of the button at rest, clicks it without touching the switch body, still clicks with the rod tipped by all its play), and turns the case through -30 to 55 degrees of tilt against the AMPS base (at 60 degrees the body meets the base plate). It first runs a self-test that a known overlap is reported, so a broken OpenSCAD setup cannot pass silently. It runs every test for both boards (`board = "e290"` and `"revb"`), then runs `overhang.py` on every STL in `stl/` and `stl/revb/` and fails if one, as exported, has a downward face above the first layer steeper than 45 degrees from vertical, or a flat roof longer than 10 mm. Run it after any parameter change, after `render.sh`.
 - `hardware/enclosure/export.sh <folder>` writes the print files for the E290 parts into a folder: a 3MF per part (print orientation, centred on the P1S plate, opens the right way up in Bambu Studio), a STEP per part (FreeCAD, faceted from the STL; set `FREECADCMD`, for example to `/mnt/c/Program Files/FreeCAD 26.3/bin/freecadcmd.exe` under WSL) and the pane SVG.
 
 Set `OPENSCAD=/path/to/openscad` for either script if OpenSCAD is not on the `PATH`.

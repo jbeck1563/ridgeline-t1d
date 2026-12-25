@@ -13,8 +13,9 @@ stl() { # name part [extra -D args...]
   "$oscad" -q -D "part=\"$part\"" "$@" -o "$dir/stl/$name.stl" "$scad"
 }
 png() { # name part camera [extra -D args...]
-  local name=$1 part=$2 cam=$3; shift 3
-  "$oscad" -q -D "part=\"$part\"" "$@" --camera="$cam" --autocenter --viewall \
+  local name=$1 part=$2 cam=$3 fit="--autocenter --viewall"; shift 3
+  [[ $name != button_wedge ]] || fit=""  # a section: the clipping boxes would spoil the automatic fit
+  "$oscad" -q -D "part=\"$part\"" "$@" --camera="$cam" $fit \
     --imgsize=1200,800 --colorscheme=Tomorrow -o "$dir/images/$name.png" "$scad"
 }
 
@@ -41,6 +42,7 @@ png lid_underside lid 0,0,0,40,0,20,0
 png mount_adapter mount_adapter 0,0,0,55,0,30,0
 png amps_base amps_base 0,0,0,75,0,30,0
 png button_parts assembly 0,0,0,75,0,330,0 -D explode=12 -D tilt=0
+png button_wedge button_view 69,9,16,90,0,90,88 --projection=o # section: at rest, clicked
 png pane_template pane_template 0,0,0,0,0,0,0
 png usb_clamp usb_clamp_view 0,0,0,50,0,320,0
 # every exported part as it sits on the build plate, print face down
