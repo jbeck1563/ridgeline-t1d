@@ -662,7 +662,7 @@ module pane_spacer() {
         assert(spacer_t > 0, "a pane_t sheet needs no spacer");
         linear_extrude(spacer_t) difference() {
             pane2d();
-            translate([(pane_l - win_l) / 2, (pane_w - win_w) / 2]) offset(r = tol) rrect(0, 0, win_l, win_w, win_r);
+            translate([(pane_l - win_l) / 2, (pane_w - win_w) / 2]) rrect(-tol, -tol, win_l + tol, win_w + tol, win_r);
         }
     }
 }
