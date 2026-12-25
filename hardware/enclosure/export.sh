@@ -7,7 +7,7 @@ set -euo pipefail
 dir=$(cd "$(dirname "$0")" && pwd)
 dest=${1:?usage: export.sh <dest-dir>}
 parts=(body body_no_jack lid usb_clamp mount_adapter amps_base amps_base_8-32_no_grommets button_boot_TPU
-       button_plunger visor pane_template)
+       button_plunger visor pane_template pane_spacer)
 mkdir -p "$dest"
 stls=(); for p in "${parts[@]}"; do stls+=("$dir/stl/$p.stl"); done
 python3 "$dir/stl_to_3mf.py" "$dest" "${stls[@]}"
