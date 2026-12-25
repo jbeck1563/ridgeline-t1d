@@ -63,8 +63,6 @@
 #define CONNECT_TIMEOUT_MS 10000
 #define STEP_TIMEOUT_MS 5000
 #define SYNC_TIMEOUT_MS 15000 /* BLE host start or reset to controller sync */
-#define STACK_RESET_MS (10 * 60000) /* not READY for 10 min while the pump is seen: reinit BLE */
-#define RESTART_MS (30 * 60000)     /* not READY for 30 min: restart */
 #define OTHER_APP_BACKOFF_MS 60000
 #define PAIR_ATTEMPTS_MAX 3          /* code pairings per window (report 10 #13) */
 #define PAIR_WINDOW_MS (10 * 60000)

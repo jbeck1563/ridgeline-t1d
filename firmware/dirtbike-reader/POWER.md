@@ -2,6 +2,8 @@
 
 What costs battery while riding, what this firmware does about it, and how to test automatic light sleep. No current has been measured yet: every mA figure below is an **estimate** from the ESP32-S3 datasheet, ESP-IDF's `power_save` example (17.9 mA modem sleep, 3.3 mA light sleep on the main crystal, 0.23 mA on a 32 kHz crystal) and protocol report 5.3. Refresh counts were counted by running the real view and render code for a simulated hour.
 
+**The light-sleep figure is probably too low.** It assumes the 50-100 ms connection interval the reader asks for. On the bench the pump moved the link to 30 ms after 15 s, and ESP-IDF then finds too little idle time to sleep. Expect little saving until that is changed.
+
 | Build | Average while linked (estimate) | 2,700 mAh usable |
 | --- | --- | --- |
 | `e290` | 18-30 mA | 4-6 days |
@@ -42,7 +44,7 @@ The chip idling awake is nearly all of the `e290` figure, so the savings in the 
 
 `pio run -e e290-lightsleep` is `e290` plus `-DLIGHT_SLEEP=1` (`src/power.c`). The chip sleeps between Bluetooth events and wakes for the pump, the timers and the button. It stays awake during the login and during every refresh.
 
-Not tested on hardware. Watch for:
+Tested so far: login, readings and `batlog` with a PC connected, which keeps it awake. Sleep itself is untested. Watch for:
 
 - **Link drops**: the reason it is off by default. Compare drops and longest gap in the ride summary with the `e290` run.
 - **USB**: with a PC connected this build stays awake, so serial, `batlog` and flashing work as in `e290`, and it saves nothing. A sleeping reader is invisible to the PC: after plugging in, press the button once and it stays findable for 10 s. If the port still does not appear, reset the reader with the cable in. Until then the battery log's `usb` column reads 0.

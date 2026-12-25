@@ -683,6 +683,73 @@ static void test_policy(void)
 }
 
 /* ---- staleness table (report 7.2) with a fake clock --------------------------------------- */
+/* The pump advertises (heard every 2 s) and every connection attempt fails, from t0 for dur ms:
+ * the time of the first watchdog action after t0, or -1. */
+static int64_t wd_failing(linkwd_t *w, int64_t t0, int64_t dur, enum linkwd_act want)
+{
+    for (int64_t t = t0; t < t0 + dur; t += 2000) {
+        linkwd_scan(w, t);
+        linkwd_heard(w, t + 500);
+        if (linkwd_check(w, t + 500) == want)
+            return t + 500 - t0;
+        linkwd_lost(w, t + 1000);
+        if (linkwd_check(w, t + 1000) == want)
+            return t + 1000 - t0;
+    }
+    return -1;
+}
+
+static void test_linkwd(void)
+{
+    const int64_t min = 60000, t0 = 1000000;
+    /* Out of range for 9 min to 8 h: the first advert connects, no reset and no restart. */
+    static const int away_min[] = {1, 9, 11, 29, 31, 50, 480};
+    for (size_t i = 0; i < sizeof away_min / sizeof away_min[0]; i++) {
+        linkwd_t w = {0};
+        int64_t back = t0 + away_min[i] * min;
+        linkwd_heard(&w, t0 - 30 * min);
+        linkwd_ready(&w);
+        linkwd_lost(&w, t0);
+        linkwd_scan(&w, t0 + 500);
+        CHECK(linkwd_check(&w, back - 1) == LW_OK);
+        linkwd_scan(&w, back - 1000); /* the scan was restarted: still the same silence */
+        linkwd_heard(&w, back + 500);
+        CHECK(linkwd_check(&w, back + 500) == LW_OK && linkwd_check(&w, back + 10000) == LW_OK);
+        /* It is back but never connects: both steps still come, counted from its return. */
+        linkwd_lost(&w, back + 10000);
+        linkwd_t again = w;
+        CHECK(wd_failing(&w, back + 12000, 60 * min, LW_STACK_RESET) >= 9 * min);
+        int64_t r = wd_failing(&again, back + 12000, 60 * min, LW_RESTART);
+        CHECK(r > 29 * min && r <= 30 * min);
+    }
+    { /* In range all along and never ready: reset after 10 min, restart after 30. */
+        linkwd_t w = {0}, v = {0};
+        int64_t r = wd_failing(&w, t0, 60 * min, LW_STACK_RESET);
+        CHECK(r > 10 * min && r < 10 * min + 5000);
+        r = wd_failing(&v, t0, 60 * min, LW_RESTART);
+        CHECK(r > 30 * min && r < 30 * min + 5000);
+    }
+    { /* A 5 min retry pause (rejected secret) is not silence: the reader was not listening. */
+        linkwd_t w = {0};
+        int64_t t = t0, restart = -1;
+        for (; t < t0 + 60 * min && restart < 0; t += 5 * min) {
+            linkwd_scan(&w, t);
+            linkwd_heard(&w, t + 500);
+            if (linkwd_check(&w, t + 500) == LW_RESTART)
+                restart = t - t0;
+            linkwd_lost(&w, t + 3000);
+        }
+        CHECK(restart == 35 * min);
+    }
+    { /* Linked: never. */
+        linkwd_t w = {0};
+        linkwd_lost(&w, t0);
+        linkwd_heard(&w, t0 + 1000);
+        linkwd_ready(&w);
+        CHECK(linkwd_check(&w, t0 + 2000) == LW_OK && w.down_since == 0);
+    }
+}
+
 static void test_view(void)
 {
     pump_data_t d = {0};
@@ -1171,12 +1238,12 @@ static void test_battlog(void)
 {
     static const battlog_io_t io = {nor_read, nor_write, nor_erase};
     battlog_rec_t in = {.seq = 0x01020304, .uptime_s = 86400, .pump_s = 599000000, .mv = 3812, .pct = 57,
-                        .event = BL_USB, .charger = 1, .usb = true, .link = true}, out;
+                        .event = BL_USB, .charger = 1, .usb = true, .link = true, .reset = 15}, out;
     uint8_t b[BATTLOG_REC_SIZE], bad[BATTLOG_REC_SIZE];
     battlog_encode(&in, b);
     CHECK(battlog_decode(b, &out));
     CHECK(out.seq == 0x01020304 && out.uptime_s == 86400 && out.pump_s == 599000000 && out.mv == 3812 &&
-          out.pct == 57 && out.event == BL_USB && out.charger == 1 && out.usb && out.link);
+          out.pct == 57 && out.event == BL_USB && out.charger == 1 && out.usb && out.link && out.reset == 15);
     for (int i = 0; i < BATTLOG_REC_SIZE * 8; i++) { /* any flipped bit is caught */
         memcpy(bad, b, sizeof b);
         bad[i / 8] ^= (uint8_t)(1 << i % 8);
@@ -1189,11 +1256,22 @@ static void test_battlog(void)
 
     char row[BATTLOG_CSV_MAX];
     battlog_csv(&in, row, sizeof row);
-    CHECK(!strcmp(row, "batlog,16909060,usb,86400,2026-12-24 20:53:20,3812,57,1,charging,1"));
+    CHECK(!strcmp(row, "batlog,16909060,usb,86400,2026-12-24 20:53:20,3812,57,1,charging,1,CPU lockup"));
     battlog_rec_t none = {.pct = 0xFF, .charger = BATTLOG_CHG_UNKNOWN};
     battlog_csv(&none, row, sizeof row);
-    CHECK(!strcmp(row, "batlog,0,,0,,,,0,,0"));
-    battlog_rec_t wide = {UINT32_MAX, UINT32_MAX, UINT32_MAX, UINT16_MAX, 254, BL_LOWBATT, 3, true, true};
+    CHECK(!strcmp(row, "batlog,0,,0,,,,0,,0,"));
+    battlog_rec_t boot = {.seq = 90, .uptime_s = 2, .mv = 4013, .pct = 79, .event = BL_BOOT,
+                          .charger = BATTLOG_CHG_UNKNOWN, .usb = true, .reset = 3};
+    battlog_csv(&boot, row, sizeof row);
+    CHECK(!strcmp(row, "batlog,90,boot,2,,4013,79,1,,0,software"));
+    /* The same record as firmware without the reset reason wrote it (seq 90 of a real log). */
+    static const uint8_t old[18] = {90, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0xAD, 0x0F, 79, 0x11, 0xFF, 1};
+    memcpy(b, old, sizeof old);
+    uint16_t crc = crc16(b, 18);
+    b[18] = (uint8_t)crc;
+    b[19] = (uint8_t)(crc >> 8);
+    CHECK(battlog_decode(b, &out) && out.usb && !out.link && out.reset == 0);
+    battlog_rec_t wide = {UINT32_MAX, UINT32_MAX, UINT32_MAX, UINT16_MAX, 254, BL_LOWBATT, 3, true, true, 5};
     CHECK(battlog_csv(&wide, row, sizeof row) < (int)sizeof row);
 
     /* A flash that held something else: nothing in it reads as a record. */
@@ -1518,6 +1596,7 @@ int main(int argc, char **argv)
     test_stats();
     test_ridelog();
     test_battlog();
+    test_linkwd();
     test_session();
     test_handshakes(getenv("HANDSHAKES") ? atoi(getenv("HANDSHAKES")) : 2000);
     test_screens(argc > 1 ? argv[1] : NULL);

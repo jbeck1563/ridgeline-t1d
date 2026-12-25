@@ -9,6 +9,42 @@ uint32_t backoff_ms(int attempt)
     return attempt < 0 ? 500 : attempt < 5 ? steps[attempt] : 10000;
 }
 
+void linkwd_scan(linkwd_t *w, int64_t now)
+{
+    if (!w->silent_since) /* a rescan with nothing heard is the same silence */
+        w->silent_since = now;
+}
+
+void linkwd_heard(linkwd_t *w, int64_t now)
+{
+    if (w->silent_since && now - w->silent_since >= PUMP_GONE_MS)
+        w->down_since = now;
+    w->silent_since = 0;
+    w->heard = now;
+}
+
+void linkwd_lost(linkwd_t *w, int64_t now)
+{
+    if (!w->down_since)
+        w->down_since = now;
+}
+
+void linkwd_ready(linkwd_t *w) { w->down_since = 0; }
+
+enum linkwd_act linkwd_check(linkwd_t *w, int64_t now)
+{
+    if (!w->down_since || !w->heard || now - w->heard >= PUMP_GONE_MS)
+        return LW_OK;
+    int64_t down = now - w->down_since;
+    if (down > RESTART_MS)
+        return LW_RESTART;
+    if (down > STACK_RESET_MS && now - w->last_reset > STACK_RESET_MS) {
+        w->last_reset = now;
+        return LW_STACK_RESET;
+    }
+    return LW_OK;
+}
+
 static void expire(ratelim_t *r, int64_t now, int64_t window)
 {
     int k = 0;

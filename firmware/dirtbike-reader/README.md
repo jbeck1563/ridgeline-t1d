@@ -166,6 +166,7 @@ To read it, connect USB, open a serial terminal at 115200 baud (`pio device moni
 | `usb` | 1 with USB connected. Rev A sees only a computer, not a plain charger; Rev B sees any supply. |
 | `charger` | Rev B: `charging`, `done_or_off`, `fault`, `latched_fault`. Always empty on Rev A. |
 | `link` | 1 while the pump link is up. |
+| `reset` | On a `boot` row, why the reader started: `power-on`, `software` (the reader restarted itself, or left setup), `deep-sleep wake` (from `OFF`), `USB` (flashing), `brown-out`, `panic` or a watchdog. Empty on other rows and in records from older firmware. |
 
 For a run: charge fully, connect to the PC, send `batlog clear`, unplug, and carry the reader with the pump (3 hours without the pump link turns it off). The run starts at the `usb` row with `usb` 0 and ends at the `lowbatt` row. Afterwards, charge it before reading: below 3.60 V it stays asleep, and it checks again every 10 minutes.
 

@@ -136,7 +136,7 @@ static struct {
     enum link_problem problem;
     const char *pairing_step;
     int64_t backoff_extra_ms;
-    int64_t not_ready_since, last_seen, last_stack_reset;
+    linkwd_t wd;
     bool link_up;
     int64_t link_down_since;
 } S;
@@ -566,6 +566,7 @@ static void start_scan(int64_t now)
         set_state(ST_BACKOFF, now + 1000);
         return;
     }
+    linkwd_scan(&S.wd, now);
     set_state(ST_SCAN, 0);
 }
 
@@ -588,8 +589,7 @@ static void link_lost(int64_t now)
         S.auth_fail_consec++;
     if (S.have_secret && S.auth_fail_consec >= AUTH_FAIL_PROBLEM && S.problem == LP_NONE)
         S.problem = LP_PAIRING_PROBLEM;
-    if (S.not_ready_since == 0)
-        S.not_ready_since = now;
+    linkwd_lost(&S.wd, now);
     if (!S.have_secret && !S.have_code) {
         set_state(ST_IDLE, 0);
         return;
@@ -731,7 +731,7 @@ static void on_ready(int64_t now)
     S.attempt = 0;
     S.auth_fail_consec = 0;
     S.secret_rejects = 0;
-    S.not_ready_since = 0;
+    linkwd_ready(&S.wd);
     S.bond_retry_done = false;
     S.problem = LP_NONE; /* authenticated: whatever went wrong before is over */
     power_boost(false);
@@ -776,7 +776,7 @@ static void handle(const ev_t *e, int64_t now)
         set_state(ST_WAIT_SYNC, now + SYNC_TIMEOUT_MS);
         return;
     case EV_ADV:
-        S.last_seen = now;
+        linkwd_heard(&S.wd, now);
         if (S.st != ST_SCAN)
             return;
         if (S.have_code && !S.have_secret && !ratelim_take(&S.pair_attempts, now, PAIR_ATTEMPTS_MAX, PAIR_WINDOW_MS)) {
@@ -1004,11 +1004,9 @@ static void supervise(int64_t now)
                 S.pairing_step = STEP[S.sess.jp.step];
         }
     }
-    /* Second watchdog (report 7.3): the pump is in range but the link never comes up. */
-    bool seen = now - S.last_seen < 60000 && S.last_seen;
-    if (S.not_ready_since && seen && S.st != ST_IDLE) {
-        int64_t down = now - S.not_ready_since;
-        if (down > RESTART_MS) {
+    if (S.st != ST_IDLE) {
+        enum linkwd_act act = linkwd_check(&S.wd, now);
+        if (act == LW_RESTART) {
             ESP_LOGE(TAG, "not ready for 30 min with the pump in range: restart");
             if (S.conn != BLE_HS_CONN_HANDLE_NONE)
                 ble_gap_terminate(S.conn, BLE_ERR_REM_USER_CONN_TERM);
@@ -1016,8 +1014,7 @@ static void supervise(int64_t now)
             stop_screen("NO DATA", "RESTARTING", NULL);
             esp_restart();
         }
-        if (down > STACK_RESET_MS && now - S.last_stack_reset > STACK_RESET_MS) {
-            S.last_stack_reset = now;
+        if (act == LW_STACK_RESET) {
             link_lost(now);
             stack_restart();
         }

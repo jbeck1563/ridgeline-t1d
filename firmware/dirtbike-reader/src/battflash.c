@@ -11,6 +11,7 @@
 #include "esp_log.h"
 #include "esp_ota_ops.h"
 #include "esp_partition.h"
+#include "esp_system.h"
 #include "esp_timer.h"
 #include "hal/usb_serial_jtag_ll.h"
 #ifdef BOARD_REVB
@@ -68,7 +69,8 @@ void battflash_event(enum battlog_event ev, int mv, int pct, bool link, uint32_t
         return;
     battlog_rec_t r = {.uptime_s = (uint32_t)(esp_timer_get_time() / 1000000), .pump_s = pump_s,
                        .mv = mv > 0 ? (uint16_t)mv : 0, .pct = pct < 0 ? 0xFF : (uint8_t)pct, .event = ev,
-                       .charger = BATTLOG_CHG_UNKNOWN, .usb = usb_present(), .link = link};
+                       .charger = BATTLOG_CHG_UNKNOWN, .usb = usb_present(), .link = link,
+                       .reset = ev == BL_BOOT ? (uint8_t)esp_reset_reason() : 0};
 #ifdef BOARD_REVB
     r.charger = revb_charger();
 #endif
