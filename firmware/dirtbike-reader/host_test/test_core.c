@@ -1303,7 +1303,7 @@ static void test_screens(const char *dir)
     /* IOB sits in the top bar between the reading age and PUMP OK, and gives way to a long bar. */
     view_compute(&in, 0, &v);
     CHECK(!strcmp(v.iob, "12.4U") && !strcmp(v.batt, "100%") && !strcmp(v.bar, "PUMP OK"));
-    render_main(&fb, &v, &ride, pn, 0);
+    CHECK(!render_main(&fb, &v, &ride, pn, 0)); /* full bar: no room for the age */
     int lit = 0;
     for (int x = 175; x < FB_W - 9 - 82 - 2; x++) /* after the widest IOB, before PUMP OK: the battery */
         for (int y = 3; y < 18; y++)
@@ -1320,6 +1320,11 @@ static void test_screens(const char *dir)
             lit += !pix(&fb, x, y); /* the bar is inverted: dark text on black would be 0 */
     CHECK(lit == 0);
     in.link_up = true;
+    d.have_iob = false;
+    in.have_batt = false;
+    view_compute(&in, 0, &v);
+    CHECK(!strcmp(v.age, "2m") && render_main(&fb, &v, &ride, pn, 0)); /* room: the age is drawn */
+    d.have_iob = in.have_batt = true;
     in.off_armed = true; /* first 3 s hold */
     view_compute(&in, 0, &v);
     render_main(&fb, &v, &ride, pn, 0);

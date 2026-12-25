@@ -31,6 +31,8 @@ pio device monitor                # logs, 115200 baud
 
 `sdkconfig.defaults` turns on what ESP-IDF leaves off: `CONFIG_MBEDTLS_ECJPAKE_C`, `CONFIG_MBEDTLS_HKDF_C`, NimBLE bond persistence, MTU 185, the watchdogs, brown-out detection at 2.67 V, a core dump partition, power management with BLE modem sleep on the main crystal (automatic light sleep is off until M6), and a fixed BLE TX power of +9 dBm. Delete `sdkconfig.e290` after changing `sdkconfig.defaults` so the change takes effect.
 
+**Power**: [POWER.md](POWER.md) has the audit, and `pio run -e e290-lightsleep` builds the same firmware with automatic light sleep on, for the M6 test.
+
 **Rev B board** ([hardware/rev-b](../../hardware/rev-b/README.md)): `pio run -e revb` (and `-t upload`). Same code with `BOARD_REVB` defined: the pin map in `src/board_revb.h`, 8 MB flash and no PSRAM (`sdkconfig.revb.defaults`), the MAX17048 fuel gauge (`src/fuelgauge.c`) for the battery voltage and percent, and `src/revb.c` for the charger status (STAT1/STAT2), the 5-45 C charge window through the charger's /CE, the TPL5010 watchdog (armed while riding, fed after each completed refresh) and the panel power switch (`src/epd.c` powers the SPI bus up and down with the panel). Delete `sdkconfig.revb` after changing either defaults file.
 
 Plain ESP-IDF works too: `idf.py set-target esp32s3 && idf.py build` (the `src/` folder is the main component).
@@ -213,7 +215,7 @@ Hardware first, before the pump:
 **M2** ([jwoglom/faketandem](https://github.com/jwoglom/faketandem) on a Linux laptop or Raspberry Pi, report 9):
 
 - [ ] Scan, connect, MTU 185, subscribe, full JPAKE with the code faketandem prints, then the EGV / HomeScreenMirror / TimeSinceReset loop for 8 h.
-- [ ] Inject `drop_response` and power-cycle the simulator every 10 minutes: the reader recovers without help, and reconnects use rounds 3 and 4 only (log shows no Jpake1a).
+- [ ] Inject `drop_response` and power-cycle the simulator every 10 minutes: the reader recovers without help, and reconnects use rounds 3 and 4 only (the log shows no Jpake1a; it needs the pairing log, [POWER.md](POWER.md)).
 - [ ] faketandem's README does not mention BLE bonding; if it does not bond, the reader stops at `SECURE`. That step then has to be proven on the pump (M3).
 
 **M3** (first contact with the real pump, at the desk, owner present, Tandem app unpaired):
@@ -239,7 +241,7 @@ Hardware first, before the pump:
 4. The secret still works after 7 days.
 5. Count the pairings needed per ride, and note any pump Bluetooth errors.
 
-**M6** (power): 24 h on a USB power meter, connected to faketandem or the pump: average current and link drops (from the ride summary). Automatic light sleep is off. Repeat with `.light_sleep_enable = true` in `power_riding()` (`src/power.c`), and keep it on only if the drops do not increase.
+**M6** (power): 24 h on a USB power meter, connected to faketandem or the pump: average current and link drops (from the ride summary). Automatic light sleep is off in `e290`. Repeat with the `e290-lightsleep` build, and keep it only if the drops do not increase. Steps and what to watch: [POWER.md](POWER.md).
 
 **Trail tests** (moonshot review section 3), powered and riding unless stated:
 

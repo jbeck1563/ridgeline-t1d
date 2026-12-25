@@ -210,7 +210,7 @@ static void spark(fb_t *fb, const ride_t *r, int64_t now, int x, int y, int w, i
 #define COL_X 202 /* right column: arrow, now clock, graph */
 #define COL_W (FB_W - MARGIN - COL_X)
 
-void render_main(fb_t *fb, const view_t *v, const ride_t *ride, int64_t pump_time, unsigned live_tick)
+bool render_main(fb_t *fb, const view_t *v, const ride_t *ride, int64_t pump_time, unsigned live_tick)
 {
     memset(fb->px, 0, sizeof fb->px);
 
@@ -228,7 +228,8 @@ void render_main(fb_t *fb, const view_t *v, const ride_t *ride, int64_t pump_tim
         x = text(fb, x + 10, 3, v->batt, 2, fg);
     else if (v->batt[0] && x + 8 + text_w(v->batt, 1) <= right)
         x = text(fb, x + 8, 10, v->batt, 1, fg);
-    if (v->age[0] && x + 8 + text_w(v->age, 2) <= right)
+    bool age = v->age[0] && x + 8 + text_w(v->age, 2) <= right;
+    if (age)
         text(fb, x + 8, 3, v->age, 2, fg);
     text(fb, FB_W - MARGIN - bw, 3, v->bar, 2, fg);
     if (!v->bar_alert)
@@ -263,6 +264,7 @@ void render_main(fb_t *fb, const view_t *v, const ride_t *ride, int64_t pump_tim
     if (v->alert == GA_LOW) /* G1: the most dangerous state is the most different shape */
         for (int i = 0; i < FB_BYTES; i++)
             fb->px[i] ^= 0xFF;
+    return age;
 }
 
 static void fit_line(fb_t *fb, int y, int h, const char *s, int on)

@@ -31,8 +31,11 @@ static volatile bool busy;
 static int read_temp(void) /* estimated air temperature (board.h) */
 {
     float t;
-    if (tsens && temperature_sensor_get_celsius(tsens, &t) == ESP_OK)
-        die_c = (int)t;
+    if (tsens && temperature_sensor_enable(tsens) == ESP_OK) { /* on only for the read, once a refresh */
+        if (temperature_sensor_get_celsius(tsens, &t) == ESP_OK)
+            die_c = (int)t;
+        temperature_sensor_disable(tsens);
+    }
     return die_c - DIE_TO_AIR_OFFSET_C;
 }
 
@@ -102,8 +105,8 @@ void display_start(void)
     done = xSemaphoreCreateBinary();
 #ifndef SIM /* Velxio's S3 never sets the sensor's ready bit, so a read would spin forever: stay at 20 C */
     temperature_sensor_config_t tc = TEMPERATURE_SENSOR_CONFIG_DEFAULT(-10, 80);
-    if (temperature_sensor_install(&tc, &tsens) == ESP_OK)
-        temperature_sensor_enable(tsens);
+    if (temperature_sensor_install(&tc, &tsens) != ESP_OK)
+        tsens = NULL;
 #endif
     epd_init();
     xTaskCreate(run, "display", 6144, NULL, 4, &task);

@@ -96,15 +96,64 @@ void power_set_vbat_scale_milli(int s) { scale_milli = s; }
 
 bool power_battery_present(void) { return gpio_get_level(PIN_HOLDUP_SENSE) == 0; }
 
-void power_riding(void)
+/* Idle at 40 MHz (80 while the BLE driver holds the bus clock); any running task or interrupt gets
+ * 240 MHz, and power_boost() holds 240 through the login's idle gaps too. */
+static void pm_configure(bool light_sleep)
 {
-    /* 40-80 MHz (the BLE driver holds 80 while the radio works); 240 only while power_boost() is on.
-     * No automatic light sleep until the M6 soak shows it adds no link drops (report 5.3, moonshot
-     * W8): light sleep, BLE timing and SPI e-paper together are a known class of timing bugs. */
-    esp_pm_config_t pm = {.max_freq_mhz = 240, .min_freq_mhz = 40, .light_sleep_enable = false};
+    esp_pm_config_t pm = {.max_freq_mhz = 240, .min_freq_mhz = 40, .light_sleep_enable = light_sleep};
     esp_err_t e = esp_pm_configure(&pm);
     if (e != ESP_OK)
         ESP_LOGW(TAG, "esp_pm_configure: %s", esp_err_to_name(e));
+}
+
+#ifdef LIGHT_SLEEP /* env e290-lightsleep: automatic light sleep, under test (POWER.md, README M6) */
+static bool light_sleep_on;
+
+static void light_sleep_start(void)
+{
+    /* ESP-IDF floats every pin during light sleep. These outputs must keep their level: */
+    static const gpio_num_t keep[] = {
+        PIN_VEXT, /* panel supply: off */
+#ifdef BOARD_REVB
+        PIN_WDT_ARM, PIN_WDT_DONE, PIN_CHG_CE, /* watchdog armed, charge window */
+#else
+        PIN_ADC_CTRL, /* battery divider: off */
+#endif
+    };
+    for (size_t i = 0; i < sizeof keep / sizeof keep[0]; i++)
+        gpio_sleep_sel_dis(keep[i]);
+#ifndef BOARD_REVB /* the S3R8's unused PSRAM leaks when its chip select (GPIO26) floats */
+    gpio_sleep_set_pull_mode(GPIO_NUM_26, GPIO_PULLUP_ONLY);
+#endif
+    gpio_wakeup_enable(PIN_BUTTON, GPIO_INTR_LOW_LEVEL);
+    esp_sleep_enable_gpio_wakeup();
+    pm_configure(true);
+    light_sleep_on = true;
+    ESP_LOGI(TAG, "automatic light sleep on (USB serial stops)");
+}
+
+/* Before deep sleep: automatic light sleep leaves its last wake timer (milliseconds) and the button
+ * armed, and deep sleep would wake on them at once. */
+static void light_sleep_stop(void)
+{
+    if (!light_sleep_on)
+        return;
+    pm_configure(false);
+    gpio_wakeup_disable(PIN_BUTTON);
+    esp_sleep_disable_wakeup_source(ESP_SLEEP_WAKEUP_GPIO);
+    esp_sleep_disable_wakeup_source(ESP_SLEEP_WAKEUP_TIMER);
+}
+#endif
+
+void power_riding(void)
+{
+    /* No automatic light sleep by default until the M6 soak shows it adds no link drops (report 5.3,
+     * moonshot W8): light sleep, BLE timing and SPI e-paper together are a known class of timing bugs. */
+#ifdef LIGHT_SLEEP
+    light_sleep_start();
+#else
+    pm_configure(false);
+#endif
     esp_pm_lock_create(ESP_PM_CPU_FREQ_MAX, 0, "jpake", &boost_cpu);
     esp_pm_lock_create(ESP_PM_NO_LIGHT_SLEEP, 0, "jpake", &boost_sleep);
 #ifdef BOARD_REVB
@@ -129,6 +178,9 @@ void power_boost(bool on)
 
 void power_deep_sleep(int seconds)
 {
+#ifdef LIGHT_SLEEP
+    light_sleep_stop();
+#endif
     if (seconds > 0)
         esp_sleep_enable_timer_wakeup((uint64_t)seconds * 1000000ull);
 #ifdef BOARD_REVB

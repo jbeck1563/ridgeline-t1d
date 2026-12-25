@@ -70,6 +70,7 @@ static bool used_chr(int c) { return c == CHR_CURRENT_STATUS || c == CHR_QUALIFY
 enum ev_type {
     EV_SYNC, EV_RESET, EV_ADV, EV_CONNECTED, EV_DISCONNECTED, EV_MTU, EV_ENC, EV_DISC_DONE,
     EV_WRITE_DONE, EV_NOTIFY, EV_DISC_END,
+    EV_BUTTON, /* only wakes the loop, which reads the pin itself */
 };
 typedef struct {
     uint8_t type;
@@ -270,7 +271,7 @@ static int gap_cb(struct ble_gap_event *event, void *arg)
         ESP_LOGI(TAG, "MTU %u", event->mtu.value);
         return 0;
     case BLE_GAP_EVENT_DATA_LEN_CHG:
-        ESP_LOGI(TAG, "data length: tx %u octets %u us, rx %u octets %u us", event->data_len_chg.max_tx_octets,
+        ESP_LOGD(TAG, "data length: tx %u octets %u us, rx %u octets %u us", event->data_len_chg.max_tx_octets,
                  event->data_len_chg.max_tx_time, event->data_len_chg.max_rx_octets, event->data_len_chg.max_rx_time);
         return 0;
     case BLE_GAP_EVENT_REPEAT_PAIRING: /* the pump lost our bond: forget ours and re-bond */
@@ -330,7 +331,7 @@ static int chr_cb(uint16_t conn, const struct ble_gatt_error *err, const struct 
     if (S.n_chr < (int)(sizeof S.chr_vals / sizeof S.chr_vals[0]))
         S.chr_vals[S.n_chr++] = chr->val_handle;
     char u[BLE_UUID_STR_LEN];
-    ESP_LOGI(TAG, "chr %s value handle %u properties 0x%02x", ble_uuid_to_str(&chr->uuid.u, u), chr->val_handle,
+    ESP_LOGD(TAG, "chr %s value handle %u properties 0x%02x", ble_uuid_to_str(&chr->uuid.u, u), chr->val_handle,
              chr->properties);
     for (int c = 0; c < CHR_COUNT; c++)
         if (ble_uuid_cmp(&chr->uuid.u, &CHR_UUID[c].u) == 0) {
@@ -477,7 +478,7 @@ static void tx_kick(void)
     S.tx_head = (S.tx_head + 1) % 24;
     S.tx_n--;
     if (S.st != ST_READY) /* setup and login: every write is logged (header bytes only, never cargo) */
-        ESP_LOGI(TAG, "write h %u len %u hdr %02x %02x", it->h, it->len, it->d[0], it->len > 1 ? it->d[1] : 0);
+        ESP_LOGD(TAG, "write h %u len %u hdr %02x %02x", it->h, it->len, it->d[0], it->len > 1 ? it->d[1] : 0);
     if (it->cmd) { /* Tandem messages: ATT Write Command, as the official t:connect app sends them */
         int rc = ble_gattc_write_no_rsp_flat(S.conn, it->h, it->d, it->len);
         if (rc == BLE_HS_ENOMEM) { /* put it back; the supervisor loop tries again */
@@ -647,7 +648,7 @@ static void subscribe_next(int64_t now)
     if (S.sc_cccd && !S.sc_sent) {
         static const uint8_t ind[2] = {0x02, 0x00};
         S.sc_sent = true;
-        ESP_LOGI(TAG, "subscribe service changed: cccd %u = 0x0002", S.sc_cccd);
+        ESP_LOGD(TAG, "subscribe service changed: cccd %u = 0x0002", S.sc_cccd);
         if (tx_push(S.sc_cccd, ind, 2, false))
             teardown(now, "subscribe failed");
         return;
@@ -661,7 +662,7 @@ static void subscribe_next(int64_t now)
     int c = order[S.subscribe_next++];
     uint16_t v = cccd_value(S.props[c]);
     uint8_t on[2] = {(uint8_t)v, (uint8_t)(v >> 8)};
-    ESP_LOGI(TAG, "subscribe chr %d: cccd %u = 0x%04x", c, S.h_cccd[c], v);
+    ESP_LOGD(TAG, "subscribe chr %d: cccd %u = 0x%04x", c, S.h_cccd[c], v);
     if (!v || tx_push(S.h_cccd[c], on, 2, false))
         teardown(now, "subscribe failed");
 }
@@ -802,7 +803,7 @@ static void handle(const ev_t *e, int64_t now)
             }
         }
         if (e->len)
-            ESP_LOGI(TAG, "pump advert manufacturer data (%u): %02x %02x %02x %02x %02x %02x", e->len, e->data[0],
+            ESP_LOGD(TAG, "pump advert manufacturer data (%u): %02x %02x %02x %02x %02x %02x", e->len, e->data[0],
                      e->data[1], e->data[2], e->data[3], e->data[4], e->data[5]);
         if (S.have_code)
             S.pairing_step = "CONNECTING";
@@ -937,9 +938,8 @@ static void handle(const ev_t *e, int64_t now)
         S.tx_busy = false;
         if (S.conn == BLE_HS_CONN_HANDLE_NONE)
             return;
-        if (S.st != ST_READY || e->status) /* ATT errors are 0x100 + the ATT error code */
-            ESP_LOGI(TAG, "write h %u done: status 0x%x", e->handle, e->status);
-        if (e->status) {
+        if (e->status) { /* ATT errors are 0x100 + the ATT error code */
+            ESP_LOGW(TAG, "write h %u done: status 0x%x", e->handle, e->status);
             teardown(now, "write failed");
             return;
         }
@@ -952,7 +952,7 @@ static void handle(const ev_t *e, int64_t now)
         for (int c = 0; c < CHR_COUNT; c++)
             known |= used_chr(c) && S.h_val[c] == e->handle;
         if (S.st != ST_READY || !known) /* header bytes only: remaining, txId, opcode, txId, length */
-            ESP_LOGI(TAG, "%s h %u len %u in %s: %02x %02x %02x %02x %02x", e->status ? "indication" : "notify",
+            ESP_LOGD(TAG, "%s h %u len %u in %s: %02x %02x %02x %02x %02x", e->status ? "indication" : "notify",
                      e->handle, e->len, ST_NAME[S.st], e->data[0], e->data[1], e->data[2], e->data[3], e->data[4]);
         if (!S.sess_active || (S.st != ST_AUTH && S.st != ST_READY))
             return;
@@ -1058,8 +1058,31 @@ static void power_lost_stop(void)
     power_power_lost();
 }
 
+/* The button wakes the loop at once, so an idle loop need not poll it. A level interrupt (the only
+ * kind that also wakes light sleep) repeats while the button is down: off until the release. */
+static volatile bool btn_irq;
+static void on_button(void *arg)
+{
+    (void)arg;
+    static const ev_t e = {.type = EV_BUTTON};
+    BaseType_t woken = pdFALSE;
+    gpio_intr_disable(PIN_BUTTON);
+    btn_irq = true;
+    xQueueSendFromISR(evq, &e, &woken);
+    portYIELD_FROM_ISR(woken);
+}
+
+/* Nothing here needs the 100 ms tick: the link is up or being scanned for, no request, write,
+ * button press or step deadline is pending. Pump events and the button still wake the loop. */
+static bool loop_idle(void)
+{
+    return (S.st == ST_READY || S.st == ST_SCAN || S.st == ST_IDLE) && !S.tx_busy && !S.tx_retry &&
+           !(S.sess_active && (S.sess.busy || S.sess.pending));
+}
+
 void ride_run(const pairing_t *pairing, const char *code)
 {
+    esp_log_level_set(TAG, ESP_LOG_DEBUG); /* the ESP_LOGD lines exist only with CONFIG_LOG_MAXIMUM_LEVEL_DEBUG */
     memset(&S, 0, sizeof S);
     S.conn = BLE_HS_CONN_HANDLE_NONE;
     S.pump.cgm_session = -1;
@@ -1082,13 +1105,15 @@ void ride_run(const pairing_t *pairing, const char *code)
     int low_mgdl = store_low_mgdl();
 
     evq = xQueueCreate(24, sizeof(ev_t));
+    gpio_config_t btn = {.pin_bit_mask = 1ull << PIN_BUTTON, .mode = GPIO_MODE_INPUT, .pull_up_en = 1,
+                         .intr_type = GPIO_INTR_LOW_LEVEL};
+    gpio_install_isr_service(0);
+    gpio_isr_handler_add(PIN_BUTTON, on_button, NULL);
+    gpio_config(&btn);
     power_riding();
     stack_start();
     set_state(ST_WAIT_SYNC, now_ms() + SYNC_TIMEOUT_MS);
     esp_task_wdt_add(NULL);
-
-    gpio_config_t btn = {.pin_bit_mask = 1ull << PIN_BUTTON, .mode = GPIO_MODE_INPUT, .pull_up_en = 1};
-    gpio_config(&btn);
 
     static fb_t fb;
     static view_t last_view;
@@ -1097,7 +1122,7 @@ void ride_run(const pairing_t *pairing, const char *code)
     int64_t last_draw = 0, last_batt = -60000, last_tick = now_ms(), last_rssi = 0;
     uint32_t last_reading = 0;
     unsigned live = 0;
-    bool low_batt = false, pruned = false;
+    bool low_batt = false, pruned = false, age_drawn = true;
     int batt_pct = -1; /* top bar: reader battery %, -1 until the first reading */
     button_t btn_state = {0};
     offreq_t offreq = {0};
@@ -1106,7 +1131,9 @@ void ride_run(const pairing_t *pairing, const char *code)
     ev_t e;
 
     for (;;) {
-        bool got = xQueueReceive(evq, &e, pdMS_TO_TICKS(100)) == pdTRUE;
+        /* The hold-up needs its 100 ms samples (policy.h) to notice a lost battery in time. */
+        bool slow = loop_idle() && !holdup && !btn_irq && !btn_state.down && !off_armed(&offreq, now_ms());
+        bool got = xQueueReceive(evq, &e, pdMS_TO_TICKS(slow ? 1000 : 100)) == pdTRUE;
         esp_task_wdt_reset();
         int64_t now = now_ms();
         if (got)
@@ -1154,7 +1181,12 @@ void ride_run(const pairing_t *pairing, const char *code)
 #endif
         }
 
-        enum button_ev b = button_update(&btn_state, gpio_get_level(PIN_BUTTON) == 0, now, OFF_HOLD_MS);
+        bool down = gpio_get_level(PIN_BUTTON) == 0;
+        enum button_ev b = button_update(&btn_state, down, now, OFF_HOLD_MS);
+        if (btn_irq && !down) {
+            btn_irq = false;
+            gpio_intr_enable(PIN_BUTTON);
+        }
         bool force = false;
         if (b == BTN_PRESS) { /* short press: full refresh to clear ghosting */
             display_force_full();
@@ -1194,10 +1226,13 @@ void ride_run(const pairing_t *pairing, const char *code)
         view_compute(&in, now, &v);
         stats_low(st, v.alert == GA_LOW);
         rtc_ride_commit();
-        if (force || new_reading || memcmp(&v, &last_view, sizeof v) || now - last_draw >= 60000) {
+        view_t seen = v; /* an age the top bar has no room for is no reason to refresh the panel */
+        if (!age_drawn)
+            memcpy(seen.age, last_view.age, sizeof seen.age);
+        if (force || new_reading || memcmp(&seen, &last_view, sizeof seen) || now - last_draw >= 60000) {
             last_view = v;
             last_draw = now;
-            render_main(&fb, &v, ride, pump_now(&S.pump, now), live++);
+            age_drawn = render_main(&fb, &v, ride, pump_now(&S.pump, now), live++);
             display_frame(&fb, v.current, new_reading);
         }
     }

@@ -12,7 +12,8 @@ void power_set_vbat_scale_milli(int s); /* after a setup-page calibration (also 
 /* Hold-up sense (G9): the battery side of the hold-up diode is powered. Meaningless unless the
  * hold-up is fitted (store_holdup()). */
 bool power_battery_present(void);
-/* Riding mode: 40-80 MHz, BLE modem sleep, no automatic light sleep (report 5.3). */
+/* Riding mode: 40 MHz idle, 240 MHz busy, BLE modem sleep; automatic light sleep only in a
+ * LIGHT_SLEEP build. Call after the button pin is configured. */
 void power_riding(void);
 /* Hold full CPU speed and no light sleep (JPAKE handshake). */
 void power_boost(bool on);
