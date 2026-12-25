@@ -9,8 +9,10 @@
 //   x along the board, 0 = display-ribbon (FPC) end, brd_l = USB-C end;
 //   y across the board, 0 = button edge (bottom, rider side), brd_w = header/antenna edge (top);
 //   z up out of the display. The body sits with its floor at z = 0.
-// Values marked UNCONFIRMED come from photos or inference, not a Heltec drawing (the
-// datasheet's "Physical dimensions" page is empty). Check them against your board before printing.
+// E290 sources: "Heltec drawing" is the image in the HT-VME290 datasheet Rev 1.0, section 4 (PDF page 11);
+// "DKE drawing" is the panel maker's DEPG0290BNS800F6 V2.1 spec, page 6. Values marked UNCONFIRMED are
+// estimates from photos or inference. The Heltec drawing shows an older board layout than the V0.3.1 board
+// in the photos (battery socket elsewhere). Check your board before printing (README, Measure before you print).
 
 /* [Part] */
 part = "assembly"; // [assembly, body, lid, usb_clamp, mount_adapter, amps_base, button_boot, button_plunger, visor, pane_template, pane_template_2d]
@@ -29,24 +31,29 @@ $fn = 48;          // a multiple of 8, so the 45 degree tangent of every teardro
 /* [Board: E290, or Rev B where the two differ] */
 // Rev B values come from hardware/rev-b/kicad (outline, part bodies on F.Fab); its parts face the battery
 // (PCB back), the GDEY029T94 panel is bonded to the other face, the FPC wraps round the x = 0 edge.
-brd_l = revb ? 100 : 87.96;          // Heltec product page / Rev B outline
-brd_w = revb ? 37 : 36.63;           // Heltec product page / Rev B outline
-brd_t_total = 12.0;     // Heltec: display face to header tips
-brd_pcb_t = revb ? 1.6 : 1.0;        // E290 UNCONFIRMED (1.0 or 1.2); Rev B ordered at 1.6
-brd_panel_stack = 1.4;  // EPD 1.20 (DKE drawing; GDEY029T94 about the same) + adhesive, UNCONFIRMED adhesive
-// PCB back to the lowest part over the battery: E290 2x20 header tips; Rev B the J2 battery socket
+brd_l = revb ? 100 : 87.96;          // Heltec drawing / Rev B outline
+brd_w = revb ? 37 : 36.63;           // Heltec drawing / Rev B outline
+// E290 UNCONFIRMED: Heltec drawing 12.01 overall - 9.00 header - brd_panel_stack = 1.61; Rev B ordered at 1.6
+brd_pcb_t = 1.6;
+brd_panel_stack = 1.4;  // EPD 1.20 +-0.10 (DKE drawing; GDEY029T94 about the same) + 0.2 adhesive, UNCONFIRMED adhesive
+// PCB back to the lowest part over the battery: E290 2x20 header tips (Heltec drawing); Rev B the J2 battery socket
 // (JST S2B-PH-SM4-TB, height UNCONFIRMED: taken as 6.0)
-brd_back_h = revb ? 6.0 : brd_t_total - brd_pcb_t - brd_panel_stack;
-slot_x = 1.6;           // mounting slot centre from each short end, UNCONFIRMED (photo, +-0.4)
-slot_len = 3.7;         // slot length along y, UNCONFIRMED (photo)
+brd_back_h = revb ? 6.0 : 9.0;
+slot_x = 2.17;          // mounting slot centre from each short end, Heltec drawing (83.62 x 28.99 between centres)
+slot_len = 3.7;         // slot length along y (long axis: Heltec drawing), size UNCONFIRMED (photo)
 slot_wid = 2.3;         // slot width along x, UNCONFIRMED (photo)
-slot_cy = 3.1;          // slot centre from each long edge, UNCONFIRMED (photo: slot spans ~1.3..5.0)
-slot_y = 2.6;           // peg centre: low in the slot, clear of the battery socket
-panel_x0 = revb ? 3.5 : 3.85;   // EPD glass start on the board: E290 UNCONFIRMED (photo); Rev B bonding line (hardware/rev-b/README.md)
-panel_x1 = revb ? 82.5 : 84.1;  // EPD glass end: E290 UNCONFIRMED (photo); Rev B panel_x0 + 79.0
+slot_cy = 3.82;         // slot centre from each long edge, Heltec drawing (slot spans 1.97..5.67)
+slot_y = 3.05;          // peg centre: low in the slot, clear of the battery socket
+panel_l = 79.0;         // EPD glass length (DKE drawing; GDEY029T94 the same)
+// EPD glass start on the board: Rev B bonding line (hardware/rev-b/README.md); E290 glass centred on the board,
+// seen by eye on the real board, not measured
+panel_x0 = revb ? 3.5 : (brd_l - panel_l) / 2;
+panel_x1 = panel_x0 + panel_l;
 aa_l = 66.9;            // active area (DKE drawing)
 aa_w = 29.06;
-aa_cx = revb ? panel_x0 + 8.1 + aa_l / 2 : 46.6; // active-area centre, UNCONFIRMED (E290 photo + DKE margins, +-1; Rev B 8.1 FPC-end border)
+// active-area centre: E290 3.00 from the glass end away from the FPC (DKE drawing), so it follows panel_x0;
+// Rev B UNCONFIRMED, 8.1 FPC-end border
+aa_cx = revb ? panel_x0 + 8.1 + aa_l / 2 : panel_x1 - 3.0 - aa_l / 2;
 aa_cy = brd_w / 2;      // DKE drawing: equal 3.82 margins
 fpc_y0 = revb ? 11 : 6; fpc_y1 = revb ? 26 : 30.6; // display ribbon wrapping the FPC end (E290 UNCONFIRMED, photo; Rev B J3 +-1.5)
 // 2.4 GHz antenna zone at the top edge, USB end (E290 UNCONFIRMED, photo). Rev B: the ESP32-S3-MINI-1
@@ -67,7 +74,8 @@ rb_parts = [[59.0, 67.0, 25.55, 33.25, 6.0],  // J2 battery socket
 rb_low = 2.0;           // every other part: 2 mm or less, outside the corner clamp squares
 rb_corner = 1.5;        // Rev B: board supported and clamped at its four corners (no mounting holes)
 rb_clamp = 3.2;         // part-free square at each corner (CORNER-n rule areas in hardware/rev-b)
-hdr_x0 = 3.3;           // 2x20 female header starts here (top edge, PCB back), UNCONFIRMED (photo)
+// 2x20 female header (top edge, PCB back): length from the Heltec drawing, start UNCONFIRMED (scaled off that drawing)
+hdr_x0 = 4.1; hdr_l = 51.36;
 
 /* [Battery: PL103665 3000 mAh] */
 bat_t = 10; bat_w = 36; bat_l = 68;
@@ -88,8 +96,8 @@ in_r = 2.0;             // interior corner radius
 pad_t = 3.0;            // EPDM pad under each board corner, free
 pad_c = 2.0;            // pad when the lid is closed (33% compression)
 post_wx = 3.0;          // board support pillar footprint at each slot
-post_wy = 2.8;           // keeps 0.2 mm off the battery socket (photo-derived position)
-peg_x = 2.0; peg_y = 2.4; peg_proud = 1.0; // locating pegs through the slots
+post_wy = revb ? 2.8 : 2 * (jst_y0 - 0.2 - slot_y); // E290: 0.2 mm off the battery socket (photo-derived position)
+peg_x = 2.0; peg_y = 1.8; peg_proud = 1.0; // locating pegs through the slots
 peg_chamfer = 0.5;      // lead-in on the peg tips
 clip_x0 = 76; clip_y = 6.0; clip_gap = 2.0; clip_h = 6; // pigtail clip on the floor
 
@@ -643,7 +651,7 @@ module board_envelope() {
         }
         color("White") translate([btn_x[0] - 2.3, btn_face_y, z_pcb_back - 1.6]) cube([4.6, 3.95, 1.6]); // SW1
     } else {
-        color("Black") translate([hdr_x0, brd_w - 5.2, z_pcb_back - brd_back_h]) cube([51, 5.2, brd_back_h]);
+        color("Black") translate([hdr_x0, brd_w - 5.2, z_pcb_back - brd_back_h]) cube([hdr_l, 5.2, brd_back_h]);
         color("White") translate([jst_x0, jst_y0, z_pcb_back - 4.5]) cube([jst_x1 - jst_x0, jst_y1 - jst_y0, 4.5]);
     }
     color("White") for (x = btn_x) translate([x - 1.5, btn_face_y, btn_cz - 1]) cube([3, 1, 2]);

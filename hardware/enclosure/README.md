@@ -99,7 +99,7 @@ The order matters in two places: the plunger goes in before the board, and the c
 8. **Hold-up (optional, G9).** Lay C1 on its side in the hold-up bay (USB-end corner, button side), the two cells one above the other against the long wall, leads toward the board, on a strip of foam tape; the perfboard lies flat on top of it on another strip. Wire it as in `hardware/holdup/README.md`.
 9. **Battery.** Stick the battery to the floor with foam tape, between the fences, against the FPC-end pillars and bosses, pigtail toward the USB end. Fit the lead into the floor clip (see Battery connector).
 10. **Board.** Put an EPDM pad (about 3 x 4 mm) on each of the four pillar tops beside the peg. Plug the battery lead into the board's socket and the jack's FPC lead into the board's USB-C socket, then lower the board face up onto the pillars: the chamfered peg tips lead into the four mounting slots. Check that the plunger's paddle sits between the wall and the user button and that pushing the boot clicks the button. Lock the battery plug (see Battery connector). Keep the display ribbon at the FPC end free of the wall; a dab of hot glue or Kapton holds it down against vibration.
-11. **USB-end clamp.** Lay the clamp across the board's USB end, flat face up: the two USB-end peg tips go into the slots in its feet and its end finger hooks over the board's end at the antenna-side corner. It cannot reach the glass. The closed lid's pane presses it onto the board's corners, so these corners are clamped like the FPC-end ones (which the lid clamps directly).
+11. **USB-end clamp.** Lay the clamp across the board's USB end, flat face up: the two USB-end peg tips go into the slots in its feet and its end finger hooks over the board's end at the antenna-side corner. It must not touch the glass (0.5 mm gap by design): the glass position is by eye, so if the foot lies on the glass, correct `panel_x0` and reprint the clamp. The closed lid's pane presses it onto the board's corners, so these corners are clamped like the FPC-end ones (which the lid clamps directly).
 12. **Desiccant.** Drop the sachet into the pocket in the USB-end corner on the antenna side (between the floor rib, the end wall and the long wall).
 13. **Lid.** The `USB END` mark on the inner face goes at the jack end; the other way round, the locating pegs stop the lid from landing. Screw it on with six M3 x 14 with a small drop of low-strength threadlocker on the thread tips only (keep it off the plastic and the pane: anaerobic threadlockers can crack polycarbonate). Tighten in a cross pattern until the lid lands on the rim. The landing sets the gasket compression (3 mm to 2 mm) and clamps the board onto the EPDM pads (3 mm compressed to 2 mm): at the FPC end by the lid's two flat corners, at the USB end through the pane and the clamp. Do not overtighten.
 14. **Mount.** Screw the mount adapter under the body with four M3 x 14; the heads sit on the adapter's underside. Fit the grommets into the AMPS base and screw it to the perch. Put the M5 nyloc nut into the hex trap, slide the adapter tongue between the base ears, push the M5 x 25 bolt (washer under its head) through, set the tilt and tighten until the case holds its angle over bumps. Mark the nut and the ear with a paint line so you can see if it turns.
@@ -148,28 +148,42 @@ The mount is designed to fail before the case, the pane or the e-paper glass:
 
 ## Measure before you print
 
-The Heltec datasheet's "Physical dimensions" page is empty and Heltec publishes no mechanical drawing for the E290, so only the outline (87.96 x 36.63 x 12 mm, Heltec product page) and the display's active area (66.9 x 29.06 mm, the panel maker's drawing) are confirmed. Every other board position was taken from product photos and is marked `UNCONFIRMED` in `enclosure.scad`. Measure these on your board and parts with calipers and edit the parameter before printing; then run `check.sh`.
+Sources for the E290 values:
 
-| Parameter | Default | What it is |
-|---|---|---|
-| `brd_pcb_t` | 1.0 | PCB thickness (1.0 or 1.2) |
-| `brd_panel_stack` | 1.4 | E-paper glass plus adhesive above the PCB |
-| `slot_x`, `slot_cy`, `slot_len`, `slot_wid` | 1.6, 3.1, 3.7, 2.3 | Four mounting slots: centre from the short end and long edge, size. Sets the pillars and pegs |
-| `panel_x0`, `panel_x1` | 3.85, 84.1 | Ends of the e-paper glass on the board. Sets the lid's clamp corners and the USB-end clamp |
-| `aa_cx` | 46.6 | Centre of the active area along the board. Sets the window and pane position |
-| `fpc_y0`, `fpc_y1` | 6, 30.6 | Display ribbon where it wraps the FPC end |
-| `ant_x0`, `ant_x1`, `ant_y0` | 67, 84, 30 | 2.4 GHz spring antenna zone, top edge at the USB end |
-| `jst_x0` .. `jst_y1` | 81.8–87, 4.2–12.5 | Battery socket (1.25 mm 2-pin) on the PCB back |
-| `usb_cy` | 18.5 | USB-C centre across the USB end |
-| `btn_x` | 62.5, 69.2, 76.6 | RST, user button (GPIO21), BOOT along the bottom edge |
-| `btn_z`, `btn_face_y` | -1.0, -0.5 | Button height relative to the PCB back, and how far its actuator stands past the board edge |
-| `hdr_x0` | 3.3 | Start of the 2 x 20 header on the PCB back |
-| `jack_wall` | 3.0 | Wall thickness left at the jack by the inside counterbore: set it inside your jack's panel-thickness range |
-| `jack_nut_d`, `jack_nut_t` | 20, 3 | Jack nut across corners and thickness |
-| `jack_rear_d`, `jack_rear_l` | 14, 10 | Jack body behind the panel's inner face, up to where the FPC leaves it |
-| `usb_plug_l`, `usb_plug_w`, `usb_plug_h` | 10, 11, 4.5 | The jack's FPC plug in the board's USB-C socket |
-| `vent_pad_d`, `vent_hole` | 12, 3 | Your vent's outer diameter and the hole it needs |
-| AMPS screw | M5 | `amps_screw = "M5"` or `"8-32"`; the perch thread is unconfirmed. `amps_rot` turns the pattern 90 degrees |
+- **Heltec drawing:** the image in the HT-VME290 datasheet Rev 1.0 (May 2023), section 4 "Physical dimensions", PDF page 11.
+- **DKE drawing:** the panel maker's DEPG0290BNS800F6 V2.1 specification, page 6.
+- **By eye:** seen on the real board, not measured.
+- **Estimate:** from product photos or inference, marked `UNCONFIRMED` in `enclosure.scad`.
+
+Measure the estimates on your board and parts with calipers and edit the parameter before printing; then run `render.sh` and `check.sh`.
+
+**Check the slots first.** The Heltec drawing shows an older board layout (battery socket near the middle) than the V0.3.1 board in the product photos (battery socket at the USB end), and on those photos the slots scale to about 0.6 mm nearer the board's ends and long edges. The case follows the drawing. Before the full print, measure the slot centres on your board: 83.62 x 28.99 mm apart in the drawing, about 84.8 x 30.2 mm scaled from the photos. If yours differ from the drawing, set `slot_x` and `slot_cy`, and keep the peg (`slot_y`, `peg_y`) inside the slot and clear of the battery socket.
+
+| Parameter | Default | What it is | Source |
+|---|---|---|---|
+| `brd_l`, `brd_w` | 87.96, 36.63 | Board outline | Heltec drawing |
+| `brd_back_h` | 9.0 | PCB back to the header tips | Heltec drawing |
+| `brd_pcb_t` | 1.6 | PCB thickness | Estimate: 12.01 overall (Heltec drawing) less the header, glass and adhesive |
+| `brd_panel_stack` | 1.4 | E-paper glass plus adhesive above the PCB | Glass 1.20 +/- 0.10: DKE drawing. Adhesive 0.2: estimate |
+| `slot_x`, `slot_cy` | 2.17, 3.82 | Centres of the four mounting slots from the short end and long edge. Set the pillars and pegs | Heltec drawing (83.62 x 28.99 between centres) |
+| `slot_len`, `slot_wid` | 3.7, 2.3 | Slot size, long axis across the board | Axis: Heltec drawing. Size: estimate |
+| `panel_l` | 79.0 | E-paper glass length | DKE drawing |
+| `panel_x0`, `panel_x1` | 4.48, 83.48 | Ends of the glass on the board: centred. Set the lid's clamp corners and the USB-end clamp | By eye |
+| `aa_l`, `aa_w` | 66.9, 29.06 | Active area | DKE drawing |
+| `aa_cx` | 47.03 | Centre of the active area along the board. Sets the window and pane position | DKE drawing (3.00 mm from the glass end away from the ribbon), from `panel_x1` |
+| `fpc_y0`, `fpc_y1` | 6, 30.6 | Display ribbon where it wraps the FPC end | Estimate |
+| `ant_x0`, `ant_x1`, `ant_y0` | 67, 84, 30 | 2.4 GHz spring antenna zone, top edge at the USB end | Estimate |
+| `jst_x0` .. `jst_y1` | 81.8–87, 4.2–12.5 | Battery socket (1.25 mm 2-pin) on the PCB back | Estimate |
+| `usb_cy` | 18.5 | USB-C centre across the USB end | Estimate |
+| `btn_x` | 62.5, 69.2, 76.6 | RST, user button (GPIO21), BOOT along the bottom edge | Estimate |
+| `btn_z`, `btn_face_y` | -1.0, -0.5 | Button height relative to the PCB back, and how far its actuator stands past the board edge | Estimate |
+| `hdr_x0`, `hdr_l` | 4.1, 51.36 | Start and length of the 2 x 20 header on the PCB back | Length: Heltec drawing. Start: estimate, scaled off it |
+| `jack_wall` | 3.0 | Wall thickness left at the jack by the inside counterbore: set it inside your jack's panel-thickness range | Estimate |
+| `jack_nut_d`, `jack_nut_t` | 20, 3 | Jack nut across corners and thickness | Estimate |
+| `jack_rear_d`, `jack_rear_l` | 14, 10 | Jack body behind the panel's inner face, up to where the FPC leaves it | Estimate |
+| `usb_plug_l`, `usb_plug_w`, `usb_plug_h` | 10, 11, 4.5 | The jack's FPC plug in the board's USB-C socket | Estimate |
+| `vent_pad_d`, `vent_hole` | 12, 3 | Your vent's outer diameter and the hole it needs | Estimate |
+| AMPS screw | M5 | `amps_screw = "M5"` or `"8-32"`; the perch thread is unconfirmed. `amps_rot` turns the pattern 90 degrees | Estimate |
 
 ## Antenna
 
