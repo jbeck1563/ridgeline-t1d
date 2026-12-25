@@ -39,10 +39,12 @@ brd_panel_stack = 1.4;  // EPD 1.20 +-0.10 (DKE drawing; GDEY029T94 about the sa
 // PCB back to the lowest part over the battery: E290 2x20 header tips (Heltec drawing); Rev B the J2 battery socket
 // (JST S2B-PH-SM4-TB, height UNCONFIRMED: taken as 6.0)
 brd_back_h = revb ? 6.0 : 9.0;
-slot_x = 2.17;          // mounting slot centre from each short end, Heltec drawing (83.62 x 28.99 between centres)
-slot_len = 3.7;         // slot length along y (long axis: Heltec drawing), size UNCONFIRMED (photo)
-slot_wid = 2.3;         // slot width along x, UNCONFIRMED (photo)
-slot_cy = 3.82;         // slot centre from each long edge, Heltec drawing (slot spans 1.97..5.67)
+// Mounting slots of the V0.3.1 board, UNCONFIRMED: the Heltec drawing (83.62 x 28.99 between centres) shows an older
+// board; two photos, a printed case and a reference model give 83.6..84.8 x 30.0..30.5 (README, Check the slots first)
+slot_x = 2.0;           // slot centre from each short end
+slot_len = 3.3;         // slot length along y
+slot_wid = 2.3;         // slot width along x
+slot_cy = 3.2;          // slot centre from each long edge (slot spans 1.55..4.85)
 slot_y = 3.05;          // peg centre: low in the slot, clear of the battery socket
 panel_l = 79.0;         // EPD glass length (DKE drawing; GDEY029T94 the same)
 // EPD glass start on the board: Rev B bonding line (hardware/rev-b/README.md); E290 glass centred on the board,
@@ -63,7 +65,7 @@ ant_y0 = revb ? 36.6 : 30; ant_y1 = revb ? 41.7 : brd_w;
 jst_x0 = 81.8; jst_x1 = 87;  // battery socket (1.25 mm 2-pin, Heltec: SH1.25-2P) on the PCB back, UNCONFIRMED (photo)
 jst_y0 = 4.2;  jst_y1 = 12.5;
 usb_cy = revb ? 27.5 : 18.5;  // USB-C centre on the USB end, on the PCB back (E290 UNCONFIRMED, photo)
-btn_x = revb ? [50] : [63.1, 70.0, 76.8];  // E290: RST, GPIO21 user button, BOOT on the bottom edge, UNCONFIRMED (photos); Rev B: SW1
+btn_x = revb ? [50] : [62.7, 69.7, 76.6];  // E290: RST, GPIO21 user button, BOOT on the bottom edge, UNCONFIRMED (photos, reference model); Rev B: SW1
 btn_i = revb ? 0 : 1;   // the user button the plunger presses
 // Rev B part bodies on the PCB back (F.Fab outlines, board frame): [x0, x1, y0, y1, height]
 rb_parts = [[59.0, 67.0, 25.55, 33.25, 6.0],  // J2 battery socket
@@ -97,7 +99,7 @@ pad_t = 3.0;            // EPDM pad under each board corner, free
 pad_c = 2.0;            // pad when the lid is closed (33% compression)
 post_wx = 3.0;          // board support pillar footprint at each slot
 post_wy = revb ? 2.8 : 2 * (jst_y0 - 0.2 - slot_y); // E290: 0.2 mm off the battery socket (photo-derived position)
-peg_x = 2.0; peg_y = 1.8; peg_proud = 1.0; // locating pegs through the slots
+peg_x = 1.7; peg_y = 1.8; peg_proud = 1.0; // locating pegs through the slots
 peg_chamfer = 0.5;      // lead-in on the peg tips
 clip_x0 = 76; clip_y = 6.0; clip_gap = 2.0; clip_h = 6; // pigtail clip on the floor
 
@@ -166,22 +168,22 @@ cap_h = c1_w + 0.5 + perf_t; // hold-up bay height above the floor
 
 /* [Other ports] */
 button21 = true;        // sealed glove button for GPIO21: TPU dome boot outside, PETG plunger inside
-// E290: the buttons sit on the PCB back and are pressed up toward the PCB. All UNCONFIRMED: position and
-// height scaled off the V0.3.1 photos (Heltec's FCC report and product page, +-0.2 mm), which match a 3 x 4 x 2.5 mm SMD
-// tactile switch; btn_prot and btn_travel are typical for that part.
-btn_h = 2.5;            // PCB back to the actuator's face
-btn_prot = 0.5;         // actuator proud of the switch body
+// E290: the buttons sit on the PCB back and are pressed up toward the PCB. All UNCONFIRMED: midway
+// between the V0.3.1 photos (Heltec's FCC report and product page, +-0.2 mm) and a reference model of the board (README,
+// Measure before you print); btn_travel is typical. check.sh tests the wedge against both sources' figures.
+btn_h = 2.65;           // PCB back to the actuator's face
+btn_prot = 0.55;        // actuator proud of the switch body
 btn_travel = 0.25;      // actuator travel to the click
-btn_act_y = 1.65; btn_act_w = 3.0; btn_act_l = 2.0;    // actuator centre from the board edge, size along x and y
-btn_body_w = 4.0; btn_body_y0 = 0.15; btn_body_y1 = 3.15; // switch body: size along x, and its two faces along y
+btn_act_y = 1.7; btn_act_w = 3.0; btn_act_l = 2.5;    // actuator centre from the board edge, size along x and y
+btn_body_w = 4.0; btn_body_y0 = 0.1; btn_body_y1 = 3.3; // switch body: size along x, and its two faces along y
 // Rev B SW1 (SKRTLAE010) is pressed sideways, by a paddle
 btn_z = -0.8;           // side button centre relative to the PCB back face, UNCONFIRMED
 btn_face_y = -0.4;      // side button actuator face, past the board edge, UNCONFIRMED
 btn_gap = 0.3;          // plunger paddle to button at rest
 btn_rod = 3.6;          // square plunger rod (square = cannot turn)
 paddle_t = 2.0; paddle_w = 5.0; // Rev B paddle; the E290 wedge has the same width
-btn_stroke = 2.6;       // full boot press; the dome is flush with the wall at boot_dome_h - boot_flange_t
-wedge_ang = 15;         // press face of the wedge, behind its 45 degree lead-in (see button_plunger)
+btn_stroke = 2.8;       // full boot press; the dome is flush with the wall at boot_dome_h - boot_flange_t
+wedge_ang = 18;         // press face of the wedge, behind its 45 degree lead-in (see button_plunger)
 boot_flange_d = 12; boot_flange_t = 1.2;
 boot_dome_d = 10; boot_dome_h = 4.2; boot_wall = 0.9; // the height also sets the nub, which must enter the rod hole
 

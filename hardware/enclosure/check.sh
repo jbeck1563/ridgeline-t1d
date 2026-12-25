@@ -75,6 +75,12 @@ for variant in e290 revb; do
     done
     touches "tipped by all its play, full stroke still lifts 0.15 past the travel" "intersection() { place_plunger_tipped(btn_stroke); button_actuator($u, btn_travel + 0.15); }"
     touches "hole and shelf stop the rod tipping further" 'intersection() { body(); place_plunger_tipped(btn_stroke, 1); }'
+    # the two sources for the button (edge of the actuator from the board edge, height): photos, reference model
+    for b in "0.65 2.45" "0.25 2.8"; do
+      read -r y h <<<"$b"; a="translate([$u - 1.5, $y, z_pcb_back - $h"
+      check "button at y $y, height $h: not pressed at rest" "intersection() { place_plunger(0, tol); $a]) cube([3, 2, 0.5]); }"
+      touches "button at y $y, height $h: full stroke, rod tipped, clicks" "intersection() { place_plunger_tipped(btn_stroke); $a + btn_travel]) cube([3, 2, 0.5]); }"
+    done
     check "boot nub enters the rod hole"  'intersection() { body(); translate([0, 0.01, 0]) boot_nub(btn_stroke); }'
     touches "wedge shoulders stop the plunger falling out" 'intersection() { body(); place_plunger(-0.5); }'
     touches "lid holds the board down against the button force (FPC end)" 'intersection() { translate([0, 0, body_h - 0.02]) lid(); board_envelope(); }'
