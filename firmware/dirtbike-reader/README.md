@@ -10,8 +10,8 @@ The specification is the protocol investigation in [`docs/dirtbike-reader-protoc
 
 | Path | What |
 | --- | --- |
-| `components/core/` | Portable C, built for the ESP32 and for the host tests: framing and CRC (`proto.c`), the EC-JPAKE client on mbedTLS (`jpake.c`), one pump connection after encryption: login, status schedule, timeouts, ErrorResponse handling (`session.c`), staleness rules, glucose alerts and the ride buffer (`view.c`), screen drawing (`render.c`), backoff, rate limits, the two-hold off, the 3-hour auto-off, the debounced low battery and the hold-up sense (`policy.c`), the ride summary (`stats.c`), the post-ride upload body and the upload settings check (`ridelog.c`). |
-| `src/` | ESP-IDF application: boot order (`main.c`), NimBLE central and link supervisor (`ble.c`), SSD1680 e-paper driver (`epd.c`) and refresh policy (`display.c`), battery and sleep (`power.c`), NVS and RTC storage (`store.c`), Wi-Fi setup page (`setup.c`), the ride log upload (`upload.c`), pins and tunables (`board.h`), the simulator's fake-pump riding mode (`sim_pump.c`). |
+| `components/core/` | Portable C, built for the ESP32 and for the host tests: framing and CRC (`proto.c`), the EC-JPAKE client on mbedTLS (`jpake.c`), one pump connection after encryption: login, status schedule, timeouts, ErrorResponse handling (`session.c`), staleness rules, glucose alerts and the ride buffer (`view.c`), screen drawing (`render.c`), backoff, rate limits, the two-hold off, the 3-hour auto-off, the debounced low battery and the hold-up sense (`policy.c`), the ride summary (`stats.c`), the post-ride upload body and the upload settings check (`ridelog.c`), the battery log records and ring (`battlog.c`). |
+| `src/` | ESP-IDF application: boot order (`main.c`), NimBLE central and link supervisor (`ble.c`), SSD1680 e-paper driver (`epd.c`) and refresh policy (`display.c`), battery and sleep (`power.c`), NVS and RTC storage (`store.c`), Wi-Fi setup page (`setup.c`), the ride log upload (`upload.c`), the battery log's flash area and serial commands (`battflash.c`), pins and tunables (`board.h`), the simulator's fake-pump riding mode (`sim_pump.c`). |
 | `host_test/` | Host test suite (report milestone M0) and tools. |
 | `velxio/` | The Velxio simulator project (README "Simulator"). |
 | [`../../hardware/holdup/`](../../hardware/holdup/README.md) | The optional hold-up supercap that makes a lost battery show `NO DATA` (G9). |
@@ -85,6 +85,7 @@ They compile the ESP-IDF copy of mbedTLS for the host (from `~/.platformio/packa
 - The glucose alerts: the low threshold on the displayed value in both units, `LO`, `HI`, the pump's alert icons only for the current reading, `FALLING FAST`, the bar order, and a sweep that `PUMP OK` never shows beside an alert.
 - The debounced, cold-aware low-battery stop, the two-hold off, the hold-up sense, the secret retry count, the ride summary and its text.
 - The ride log upload body against `host_test/ride_upload.fixture.json` (the same file Ridgeline's `test-rides.mjs` posts), refusal of a buffer too small, the widest possible record within `RIDELOG_JSON_MAX`, damaged rings sent empty, the 10-minute power samples, the setup form decoding (a CR/LF in the token is refused) and the upload settings check.
+- The battery log: record encoding, every single-bit error, the ring over two and a half turns with a reboot at each edge, a write cut by a power loss, foreign data in the flash, the CSV row and the serial commands.
 - Every screen state, written as PBM images to `<build>/screens/` for a person to look at, with pixel checks of the low screen and the live strip.
 
 ### Interop run against PumpX2's simulated pump (report 2.8)
@@ -139,6 +140,34 @@ Set it up once:
 After that, entering setup mode with rides waiting uploads them first, before the setup Wi-Fi opens. A ride leaves the reader only when Ridgeline answers 200 or 201 with that ride's id; anything else (no network, a hotel login page, a server error) keeps it for the next try, and sending the same ride twice stores it once. `https://` addresses are checked against ESP-IDF's certificate bundle; redirects are not followed.
 
 To view rides: open the Ridgeline page and the **Rides** tab (newest upload first, times on the pump clock).
+
+## Battery log
+
+The reader keeps its own record of the battery, for a discharge run away from the PC. While it is on (riding mode, with or without the pump) it writes one record to flash every 2 minutes, plus one at boot, when USB is plugged in or out (noticed within about a minute), at the low-battery shutdown and at switch-off. Each record is in flash as soon as it is taken, so the last ones survive the shutdown, a flat battery and a reboot. The log holds at least 6,324 records (8.7 days); after that the oldest go first.
+
+To read it, connect USB, open a serial terminal at 115200 baud (`pio device monitor`) while the reader is in riding mode, and send a line:
+
+| Send | Reader does |
+| --- | --- |
+| `batlog` | Prints the whole log as CSV, oldest first, then `batlog end, N records`. A full log takes about a minute. The display and the pump link keep running. |
+| `batlog clear` | Erases the log for good and prints `batlog cleared`. Read it out first. |
+
+`pio device monitor` does not show what you type; add `--echo` to see it. Every CSV line starts with `batlog,`, so other log lines are easy to drop: save the terminal output and run `grep '^batlog,' capture.txt > battery.csv`.
+
+| Column | Meaning |
+| --- | --- |
+| `seq` | Record number. A gap is a record lost to a power cut. |
+| `event` | Empty for the 2-minute record, or `boot`, `usb` (plugged in or out, see `usb`), `lowbatt` (the shutdown), `off` (button, or 3 hours without the pump). |
+| `uptime_s` | Seconds since the last boot. It starts again after every `boot`. |
+| `pump_time` | The pump's clock, empty until the pump has sent it. It carries on across reboots. |
+| `mv`, `pct` | Battery voltage of this reading, and the percentage the top bar shows. |
+| `usb` | 1 with USB connected. Rev A sees only a computer, not a plain charger; Rev B sees any supply. |
+| `charger` | Rev B: `charging`, `done_or_off`, `fault`, `latched_fault`. Always empty on Rev A. |
+| `link` | 1 while the pump link is up. |
+
+For a run: charge fully, connect to the PC, send `batlog clear`, unplug, and carry the reader with the pump (3 hours without the pump link turns it off). The run starts at the `usb` row with `usb` 0 and ends at the `lowbatt` row. Afterwards, charge it before reading: below 3.60 V it stays asleep, and it checks again every 10 minutes.
+
+The log uses the last 128 KB of the empty `ota_0` slot, so the partition table is unchanged and flashing the app keeps the log and the pairing.
 
 ## Reading the screen
 

@@ -45,6 +45,11 @@
  * above VBAT_RESUME_MV. */
 #define LOWBATT_RECHECK_S 600
 
+/* Battery log (battflash.c): a record every 2nd battery reading, so every 2 minutes. 32 sectors
+ * (128 KB) hold at least 6,324 records, 8.7 days; each sector is erased once per that time. */
+#define BATT_LOG_EVERY 2
+#define BATT_LOG_SECTORS 32
+
 /* E-paper temperature policy (report 8.4). The only sensor is the ESP32-S3 die, which runs
  * warmer than the air in the case (moonshot W10). DIE_TO_AIR_OFFSET_C is subtracted from the
  * die reading to estimate the air; bench-calibrate it: a thermometer in the closed case next

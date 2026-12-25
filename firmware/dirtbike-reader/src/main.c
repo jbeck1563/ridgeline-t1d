@@ -1,6 +1,7 @@
 /* Dirt bike reader: read-only glucose display for a t:slim X2 on a Heltec Vision Master E290.
  * Spec: docs/dirtbike-reader-protocol.md. Boot order (report 7.1, 7.4, 7.6):
  * battery check, NO DATA on screen, then setup mode or riding mode, never both radios. */
+#include "battflash.h"
 #include "ble.h"
 #include "board.h"
 #include "display.h"
@@ -76,7 +77,9 @@ void app_main(void)
     }
     display_message("NO DATA", "CONNECTING", NULL);
 
+    battflash_init();
     if (mv > 0 && mv < VBAT_LOW_MV) {
+        battflash_event(BL_LOWBATT, mv, batt_percent(mv), false, 0);
         display_message("OFF - BATTERY", "CHARGE ME", NULL);
         rtc_set_lowbatt(true);
         power_deep_sleep(LOWBATT_RECHECK_S);
