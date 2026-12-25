@@ -6,7 +6,7 @@ For the whole build in order (parts, colour-coded wiring, assembly, flashing, fi
 
 DIY and at your own risk. The reader is a glance display: the pump and CGM stay the source of truth, and nothing on it is for dosing decisions.
 
-Everything is generated from one parametric file, [`enclosure.scad`](enclosure.scad). The STL files in [`stl/`](stl) and the previews in [`images/`](images) are exports of the default parameters.
+Everything is generated from one parametric file, [`enclosure.scad`](enclosure.scad). The STL files in [`stl/`](stl) and the previews in [`images/`](images) are exports of the default parameters. Every STL is exported in its print orientation, print face down, and prints on a Bambu Lab P1S in PETG HF without support (see Print settings).
 
 ![Exploded assembly](images/assembly.png)
 
@@ -14,15 +14,16 @@ Everything is generated from one parametric file, [`enclosure.scad`](enclosure.s
 
 | File | Part | Material | Qty |
 |---|---|---|---|
-| `stl/body.stl` | Case body: E290 on four pillars with EPDM pads, battery behind it on foam tape, battery fences, pigtail clip, gasket ridge, six insert holes for the lid, four blind insert bosses underneath for the mount adapter. USB end wall: D-hole (15.8 mm dia, 15 mm flat) for the IP67 USB-C panel jack, counterbored inside to a 3 mm wall for the nut. Bottom long wall: 3 mm hole for the adhesive vent. Floor ribs closing the hold-up bay and the desiccant pocket at the USB end | ASA or PETG | 1 |
-| `stl/body_no_jack.stl` | Body without the jack hole, for building before the jack arrives. Charging then means opening the lid | ASA or PETG | (1) |
-| `stl/lid.stl` | Screw-on front bezel: window 34 x 72 mm with a 45 degree flare to the outer face, pocket for the 45 x 85 x 3 mm pane (fitted from inside), gasket groove, recess over the e-paper, `USB END` mark on the inner face; flat outer face | ASA or PETG, light colour | 1 |
-| `stl/mount_adapter.stl` | Plate screwed under the body, with the serrated tongue of the tilt joint and a lanyard lug (4 mm cross hole) at the FPC end | ASA or PETG | 1 |
-| `stl/amps_base.stl` | AMPS base plate, 30 x 38 mm pattern, grommet holes, serrated ears with breakaway grooves at their roots, M5 nut trap | ASA or PETG | 1 |
-| `stl/amps_base_8-32_no_grommets.stl` | Base variant: plain #8-32 clearance holes, no grommets | ASA or PETG | (1) |
-| `stl/button_boot_TPU.stl` | Sealed dome boot over the GPIO21 user button | TPU 95A | 1 |
-| `stl/button_plunger.stl` | Square plunger from the boot to the user button | PETG | 1 |
-| `stl/visor.stl` | Optional clip-on sun visor, one segment. Clips onto the top long edge between two screw lobes; the lid stays flat | PETG or ASA | (2) |
+| `stl/body.stl` | Case body: E290 on four pillars with EPDM pads, chamfered locating pegs, battery behind it on foam tape, battery fences, pigtail clip, gasket ridge, six insert holes for the lid, four blind insert bosses underneath for the mount adapter. USB end wall: D-hole (15.8 mm dia, 15 mm flat, flat at the top) for the IP67 USB-C panel jack, counterbored inside to a 3 mm wall for the nut. Bottom long wall: 3 mm hole for the adhesive vent, keyed hole for the button plunger. Floor ribs closing the hold-up bay and the desiccant pocket at the USB end | PETG HF | 1 |
+| `stl/body_no_jack.stl` | Body without the jack hole, for building before the jack arrives. Charging then means opening the lid | PETG HF | (1) |
+| `stl/lid.stl` | Screw-on front bezel: window 34 x 72 mm with a 45 degree flare to the outer face, pocket for the 45 x 85 x 3 mm pane (fitted from inside), gasket groove, recess over the e-paper, `USB END` mark on the inner face; flat outer face | PETG HF, light colour | 1 |
+| `stl/usb_clamp.stl` | USB-end board clamp: a bar that lies across the board's USB end beside the glass, located by the two peg tips and the board's end, and clamped by the pane | PETG HF | 1 |
+| `stl/mount_adapter.stl` | Plate screwed under the body, with the tongue of the tilt joint (flat friction faces) and a lanyard lug (4 mm cross hole) at the FPC end | PETG HF | 1 |
+| `stl/amps_base.stl` | AMPS base plate, 30 x 38 mm pattern, grommet holes, two ears with flat friction faces and breakaway grooves at their roots, M5 nut trap | PETG HF | 1 |
+| `stl/amps_base_8-32_no_grommets.stl` | Base variant: plain #8-32 clearance holes, no grommets | PETG HF | (1) |
+| `stl/button_boot_TPU.stl` | Sealed boot over the GPIO21 user button: flange, 45 degree cone, nub that presses the plunger | TPU 95A | 1 |
+| `stl/button_plunger.stl` | Keyed plunger from the boot to the user button: its rod has a pointed top and fits the wall only paddle-up | PETG HF | 1 |
+| `stl/visor.stl` | Optional clip-on sun visor, one segment. Clips onto the top long edge between two screw lobes; the lid stays flat | PETG HF | (2) |
 | `stl/pane_template.stl`, `stl/pane_template.svg` | Cut template for the pane: outer line = pane, inner opening = window (keep tape outside it). Print the STL, or print the SVG at 100 % | any | 1 |
 
 Default overall size: body 127.6 x 56.7 x 24.9 mm, lid 8.1 mm (flat). The pane sits 1.8 mm above the e-paper; the whole active area stays visible up to about 24 degrees off-axis (the window is in the outer face, 5.6 mm above the e-paper at its narrowest).
@@ -39,11 +40,10 @@ Default overall size: body 127.6 x 56.7 x 24.9 mm, lid 8.1 mm (flat). The pane s
 | Adhesive ePTFE protective vent, IP67 or better, outer diameter up to 12 mm, for a 3 mm hole | 1 | Gore adhesive-vent type. Stops pressure pumping and fogging; keep pressure-washer jets off it |
 | Silica-gel sachet, up to 15 x 21 x 6 mm (about 0.5 g) | 1 + spares | Or loose indicating beads in a small Tyvek or coffee-filter pouch. Replace at every service |
 | Acrylic foam tape 0.8 mm (VHB type) | ~300 mm | Pane to lid (a ring outside the window) and battery to floor |
-| Closed-cell EPDM sponge strip 30 x 3 mm, adhesive-backed if available | ~340 mm | Cut a 3 mm wide strip for the gasket (about 330 mm, butt-joined), plus four pads about 3 x 4 mm for the board pillars and two 3.3 x 2 mm pads for the USB-end board corners |
+| Closed-cell EPDM sponge strip 30 x 3 mm, adhesive-backed if available | ~340 mm | Cut a 3 mm wide strip for the gasket (about 330 mm, butt-joined), plus four pads about 3 x 4 mm for the board pillars |
 | M3 brass heat-set inserts, 4.0 mm hole x 5.7 mm | 10 | 6 lid, 4 mount adapter |
-| M3 x 14 socket head screws, stainless | 6 | Lid (8.1 mm lid; 5.9 mm of thread in the insert) |
-| M3 x 6 socket head screws, stainless | 4 | Mount adapter to body (an M3 x 8 bottoms out in the 6.2 mm blind hole) |
-| M5 x 30 bolt, M5 nyloc nut, 2 washers | 1 | Tilt pivot |
+| M3 x 14 socket head screws, stainless | 10 | The only screw size in the case: 6 for the lid (8.1 mm lid, 5.9 mm in the insert), 4 for the mount adapter (5 mm plate; the tip runs 3.3 mm past the insert into a clearance hole) |
+| M5 x 25 bolt, M5 nyloc nut, 1 washer | 1 | Tilt pivot: washer under the bolt head; the nut sits in the base's hex trap |
 | AMPS screws to the perch, M5 (default) or #8-32, with washers | 4 | Thread size unconfirmed; check it on the perch. Length depends on the perch thread depth; about 16 mm with grommets |
 | Rubber grommets for a 3/8 in (9.5 mm) hole, 1/16 in (1.6 mm) panel groove, about 14 mm flange | 4 | Vibration isolation between plate and perch. Use the kind with a metal sleeve so the screw clamps the sleeve, not the rubber |
 | Lanyard: 1.5-2 mm braided stainless cable with crimp loops, or 3 mm cord, about 250 mm | 1 | Lug on the mount adapter to the handlebar |
@@ -53,15 +53,26 @@ Default overall size: body 127.6 x 56.7 x 24.9 mm, lid 8.1 mm (flat). The pane s
 
 ## Print settings
 
-- **Material.** ASA for the case if you can print it (UV stable, holds shape in a hot sun); PETG is fine. Use a light colour: a dark case in the sun heats the e-paper and the LiPo.
-- 0.4 mm nozzle, 0.2 mm layers, 4 perimeters (1.6 mm walls), 5 top and bottom layers, 40 % gyroid infill. Walls and the floor around the insert holes need solid plastic for the inserts to grip.
-- **Body:** floor down. No supports needed (the button counterbore, the vent hole and the USB D-hole are small horizontal holes; the jack counterbore opens inward).
-- **Lid:** as exported (flat outer face on the bed). No supports and no bridges: from the bed up, the window (with its 45 degree flare), then the pane pocket, then the e-paper recess, groove, screw holes and the `USB END` mark each open upward and are as wide as or wider than what is below them. `check.sh` tests the exported `stl/lid.stl` for overhangs steeper than 45 degrees.
-- **Mount adapter:** as exported (plate on the bed, tongue and lanyard lug up). No supports; the 4 mm lug hole is a small horizontal hole.
-- **AMPS base:** plate down, ears up. No supports; the nut trap is oriented to print without them and the breakaway grooves have 45 degree flanks. Print it with the same settings every time: the grooves only work as the weak link if the ears are printed upright (layer lines across the ear root).
-- **Visor:** as exported (profile on the bed). It is a straight extrusion, so nothing overhangs; `check.sh` tests it too. Print two.
-- **Button boot:** TPU, 100 % infill, slow. **Plunger:** PETG, flat.
-- **Tolerances** are parameters: `tol` (0.25 mm per side on fits) and `hole_tol` (0.3 mm added to every printed hole). Print the pane template first: if the pane does not drop into the lid pocket cleanly, raise `tol`; if the inserts are loose or too tight, adjust `ins_d` (the insert hole, 4.0 mm).
+Bambu Lab P1S, 0.4 mm nozzle, textured PEI plate (PETG bonds too well to smooth PEI; use glue stick there as a release layer). Start from the presets `Bambu Lab P1S 0.4 Std` and `0.20mm PETG HF` with Bambu PETG HF, and change only:
+
+- **Support: off.** No part needs it. `check.sh` runs `overhang.py` on every exported STL: nothing above the first layer leans more than 45 degrees from vertical, and the only flat roofs are short bridges (longest 8.7 mm, the roof of the jack counterbore), which the default bridge settings print.
+- Wall loops 4 (1.6 mm walls), top and bottom shell layers 5, sparse infill 40 % gyroid. Four walls make the plastic round every insert hole (1.8 to 2.4 mm wide) solid.
+- Light colour for the body and lid: a dark case in the sun heats the e-paper and the LiPo.
+- Nothing needs a brim or a raft.
+
+| File (3MF of the same name) | Print face on the plate | Notes |
+|---|---|---|
+| `body.stl` | Floor | The jack D-hole (flat on top), the jack counterbore, the boot counterbore and the vent are teardrop-topped; the insert holes under the floor end in 3.3 mm bridges |
+| `lid.stl` | Flat outer face | From the plate up, the window (45 degree flare), the pane pocket, the e-paper recess, groove, screw holes and the `USB END` mark each open upward |
+| `usb_clamp.stl` | The long flat face that meets the pane | Feet and the end finger stand up |
+| `mount_adapter.stl` | The face that meets the body | Tongue and lanyard lug stand up; the pivot and lug holes are teardrops |
+| `amps_base.stl` | Plate underside | Ears up; pivot hole teardrop, nut trap vertex up. Always print it this way: the breakaway grooves only work as the weak link with the layer lines across the ear roots |
+| `button_boot_TPU.stl` | Flange | **TPU 95A** (Bambu TPU 95A HF or similar, external spool, not the AMS), 100 % infill, 0.20 mm layers |
+| `button_plunger.stl` | Paddle | 100 % infill |
+| `visor.stl` | One end (the profile) | Straight extrusion. Print two |
+| `pane_template.stl` | Flat | Or print `pane_template.svg` at 100 % on paper |
+
+**Tolerances** are parameters: `tol` (0.25 mm per side on fits) and `hole_tol` (0.3 mm added to every printed hole). Print the pane template first: if the pane does not drop into the lid pocket cleanly, raise `tol`; if the inserts are loose or too tight, adjust `ins_d` (the insert hole, 4.0 mm). The tilt tongue should slide between the base ears with a light push (0.1 mm a side); if it binds, sand its faces flat on paper on a table.
 
 ## Battery connector
 
@@ -74,21 +85,26 @@ The board's battery socket is a 1.25 mm pitch 2-pin friction connector (Heltec c
 
 ## Assembly
 
-1. **Inserts.** With a soldering iron at about 220 C (PETG) or 245 C (ASA), press the six M3 inserts into the rim holes of the body and the four into the bosses under the floor. Keep them square and flush.
-2. **USB-C jack.** Fit the jack from outside through the D-hole with its sealing washer or O-ring against the outer face, put the dust cap's tether ring over the thread under the flange, and tighten the nut inside the counterbore. Route the FPC lead along the end wall to the board end; its plug goes into the board in step 6.
+The order matters in two places: the plunger goes in before the board, and the clamp goes on after it. One hex key (M3) does every screw.
+
+![The USB-end clamp on the board, lid off](images/usb_clamp.png)
+
+1. **Inserts.** With a soldering iron at about 220 C (PETG), press the six M3 inserts into the rim holes of the body and the four into the bosses under the floor (the boss holes have a lead-in chamfer). Keep them square and flush.
+2. **USB-C jack.** Fit the jack from outside through the D-hole, its flat at the top, with its sealing washer or O-ring against the outer face; put the dust cap's tether ring over the thread under the flange, and tighten the nut inside the counterbore. The FPC lead's plug goes into the board in step 10.
 3. **Vent.** Degrease the outer face of the bottom (rider-side) long wall around the 3 mm hole with isopropyl alcohol, centre the vent over the hole and press it down firmly for 10 s. It goes outside so water pressure pushes it onto the wall, and on the bottom wall so it faces down when mounted.
 4. **Pane.** Cut the polycarbonate with the template (score and snap, or a fine saw; keep the protective film on until the end). Run 0.8 mm foam tape around the window on the lip inside the lid's pane pocket, keeping it outside the window, and press the pane in from the inside onto the tape. Water pressure pushes the pane onto this seal. A thin bead of neutral-cure silicone around the pane edge, inside the pocket, adds a second seal.
-   Then cut two 3.3 x 2 mm pads from the 3 mm EPDM and stick each to the pane's inner face with a piece of 0.8 mm foam tape, at the pocket end next to the lid's wide flat area (the USB end): 1.2 mm in from the pane's short edge and 8.6 mm in from each long edge, the 3.3 mm side along the pane. The pane covers the board's USB-end corners, so these pads clamp them through the pane; they sit beside the locating pegs, clear of the peg tips and the e-paper glass.
 5. **Anti-glare film.** Cut a piece of matte screen-protector film 0.5 mm inside the template's inner opening (33 x 71 mm, round the corners) and apply it to the pane's outer face through the window. It is the tear-off: peel it and fit a new one when it is scratched or muddy.
 6. **Gasket.** Cut a 3 mm wide strip from the EPDM sponge. Lay it into the lid's groove without stretching it and fix it there: use adhesive-backed strip, or a few dots of contact adhesive or CA along the groove floor. A gasket glued into the lid cannot fall out or twist when the lid is off, which is the usual reason a re-closed case leaks. Butt-join the ends with a dot of CA, with the joint on a long side away from a corner.
-7. **Battery.** Stick the battery to the floor with foam tape, between the fences, against the FPC-end pillars, pigtail toward the USB end. Fit the lead into the floor clip (see Battery connector).
-8. **Board.** Put a small EPDM pad on each of the four pillar tops beside the peg. Plug the battery lead into the board's socket and plug the jack's FPC lead into the board's USB-C socket, then lower the board face up onto the pillars so the pegs go through the four mounting slots. Lock the battery plug (see Battery connector). Keep the display ribbon at the FPC end free of the wall; a dab of hot glue or Kapton holds it down against vibration.
-9. **Desiccant.** Drop the sachet into the pocket in the USB-end corner on the antenna side (between the floor rib, the end wall and the long wall).
-10. **Button (optional, `button21 = true`).** Push the plunger into the square hole from inside, paddle facing the user button; seat the TPU boot in the counterbore outside, with a ring of silicone under its flange.
-11. **Lid.** The `USB END` mark on the inner face goes at the jack end; the other way round, the locating pegs stop the lid from landing. Screw the lid on with six M3 x 14 screws with a small drop of low-strength threadlocker on the thread tips only (keep it off the plastic and the pane: anaerobic threadlockers can crack polycarbonate and ASA). Tighten in a cross pattern until the lid lands on the rim. The landing sets the gasket compression (3 mm to 2 mm), and the lid's two flat FPC-end corners and the two pads on the pane (3.8 mm compressed to 3.2 mm) clamp the board onto the EPDM pads (3 mm compressed to 2 mm); do not overtighten.
-12. **Mount.** Screw the mount adapter under the body with four M3 x 6 screws. Fit the grommets into the AMPS base, screw it to the perch, then join the adapter tongue between the base ears with the M5 bolt, set the tilt (15 degree serration steps), and tighten the nyloc nut. Mark the nut and the ear with a paint line so you can see if it turns.
-13. **Lanyard.** Loop the cable or cord through the lug on the mount adapter and around the handlebar, with just enough slack for the tilt joint. If the mount breaks, the case hangs on the lanyard instead of falling.
-14. **Visor (optional).** Push each visor segment onto the top long edge (the antenna side), between two screw lobes, until the lower jaw clicks under the rim. If one works loose on rough ground, put a strip of foam tape inside its upper jaw.
+7. **Button (optional, `button21 = true`).** Before the board: push the plunger's rod through the keyed hole in the bottom long wall from inside. The rod's pointed side goes up, so it only fits with the paddle standing up toward the board's buttons. Seat the TPU boot in the counterbore outside, nub inward, with a ring of silicone under its flange.
+8. **Hold-up (optional, G9).** Lay C1 on its side in the hold-up bay (USB-end corner, button side), the two cells one above the other against the long wall, leads toward the board, on a strip of foam tape; the perfboard lies flat on top of it on another strip. Wire it as in `hardware/holdup/README.md`.
+9. **Battery.** Stick the battery to the floor with foam tape, between the fences, against the FPC-end pillars and bosses, pigtail toward the USB end. Fit the lead into the floor clip (see Battery connector).
+10. **Board.** Put an EPDM pad (about 3 x 4 mm) on each of the four pillar tops beside the peg. Plug the battery lead into the board's socket and the jack's FPC lead into the board's USB-C socket, then lower the board face up onto the pillars: the chamfered peg tips lead into the four mounting slots. Check that the plunger's paddle sits between the wall and the user button and that pushing the boot clicks the button. Lock the battery plug (see Battery connector). Keep the display ribbon at the FPC end free of the wall; a dab of hot glue or Kapton holds it down against vibration.
+11. **USB-end clamp.** Lay the clamp across the board's USB end, flat face up: the two USB-end peg tips go into the slots in its feet and its end finger hooks over the board's end at the antenna-side corner. It cannot reach the glass. The closed lid's pane presses it onto the board's corners, so these corners are clamped like the FPC-end ones (which the lid clamps directly).
+12. **Desiccant.** Drop the sachet into the pocket in the USB-end corner on the antenna side (between the floor rib, the end wall and the long wall).
+13. **Lid.** The `USB END` mark on the inner face goes at the jack end; the other way round, the locating pegs stop the lid from landing. Screw it on with six M3 x 14 with a small drop of low-strength threadlocker on the thread tips only (keep it off the plastic and the pane: anaerobic threadlockers can crack polycarbonate). Tighten in a cross pattern until the lid lands on the rim. The landing sets the gasket compression (3 mm to 2 mm) and clamps the board onto the EPDM pads (3 mm compressed to 2 mm): at the FPC end by the lid's two flat corners, at the USB end through the pane and the clamp. Do not overtighten.
+14. **Mount.** Screw the mount adapter under the body with four M3 x 14; the heads sit on the adapter's underside. Fit the grommets into the AMPS base and screw it to the perch. Put the M5 nyloc nut into the hex trap, slide the adapter tongue between the base ears, push the M5 x 25 bolt (washer under its head) through, set the tilt and tighten until the case holds its angle over bumps. Mark the nut and the ear with a paint line so you can see if it turns.
+15. **Lanyard.** Loop the cable or cord through the lug on the mount adapter and around the handlebar, with just enough slack for the tilt joint. If the mount breaks, the case hangs on the lanyard instead of falling.
+16. **Visor (optional).** Push each visor segment onto the top long edge (the antenna side), between two screw lobes, until the lower jaw clicks under the rim. If one works loose on rough ground, put a strip of foam tape inside its upper jaw.
 
 ## Charging and service
 
@@ -106,7 +122,7 @@ A battery lead that comes out or a protection trip leaves the e-paper showing a 
   - The perfboard lies flat on top of C1. Size assumed: 3 x 9 holes at 2.54 mm, cut to about 7.6 x 22.9 mm, 1.6 mm thick, no more than 4.0 mm thick with U1 (SC-70-6), Q2 (SOT-23) and R1-R4 (0603 or 0805) on top and the solder joints and wire ends below. C1's leads go straight into it. If yours is larger, it does not fit: `perf_t` and the bay asserts in `enclosure.scad` set the limit.
   - D2 needs no bay space: it sits on the board, across Q1's pads.
   - Fix C1 to the floor with a strip of the acrylic foam tape, and the perfboard to C1 the same way, so neither rattles.
-- **Why 1.5 F and not 3 F:** the PHV-5R4V305-R has the same cross-section but is 32.5 mm long. The 1.5 F bay already needed the case 10 mm longer (`usb_gap` 16 to 26 mm; the case was 117.6 mm long), and 3 F would need 10.5 mm more (`usb_gap = 36.5`). 1.5 F is inside the holdup README's 1.5-3 F range. To make room, the four mount-adapter inserts also moved 1.6 mm toward the case's centre line (y 8 and 28.6 to 9.6 and 27.0), so print the mount adapter and the body together. The USB-C jack's 0.1 m FPC spans the extra length.
+- **Why 1.5 F and not 3 F:** the PHV-5R4V305-R has the same cross-section but is 32.5 mm long. The 1.5 F bay already needed the case 10 mm longer (`usb_gap` 16 to 26 mm; the case was 117.6 mm long), and 3 F would need 10.5 mm more (`usb_gap = 36.5`). 1.5 F is inside the holdup README's 1.5-3 F range. To make room, the four mount-adapter inserts sit at y 10.2 and 26.4, in 7.6 mm bosses, so print the mount adapter and the body from the same version. The USB-C jack's 0.1 m FPC spans the extra length.
 
 ## Tests before the first ride
 
@@ -125,7 +141,7 @@ After each of the first five rides: read the reset ring, check the pivot paint m
 
 The mount is designed to fail before the case, the pane or the e-paper glass:
 
-- **Fore-aft and vertical knocks** turn the case about the tilt pivot. The serrations skip teeth instead of breaking anything; reset the angle afterwards. Do not overtighten the pivot nut: tight enough to hold the angle over bumps is enough.
+- **Fore-aft and vertical knocks** turn the case about the tilt pivot: the tongue's flat faces slip between the ears instead of anything breaking; reset the angle afterwards. Do not overtighten the pivot nut: tight enough to hold the angle over bumps is enough. (Earlier versions had serrated faces. Under a tightened bolt those cannot skip a tooth without stretching the bolt, and the 0.75 mm each ear had to bend to close the loose gap strained the grooved ear roots past PETG's yield before any knock. The faces are now flat, 0.1 mm a side from the ears, so the tilt is stepless.)
 - **Sideways knocks** (along the case) bend the AMPS base ears, and V-grooves at the ear roots (`break_notch`, 1 mm deep on both faces) make the ears the weakest section. The base is a cheap reprint. By section sizes, the grooved ears give way at about 40 % of the bending moment the adapter tongue takes, and the case's floor inserts see a small fraction of the load because they are far apart **(estimate, untested)**.
 - In every case the adapter stays screwed to the case, and the lanyard on the adapter catches the case.
 - After any crash, replace a cracked base or adapter: do not glue it.
@@ -139,7 +155,7 @@ The Heltec datasheet's "Physical dimensions" page is empty and Heltec publishes 
 | `brd_pcb_t` | 1.0 | PCB thickness (1.0 or 1.2) |
 | `brd_panel_stack` | 1.4 | E-paper glass plus adhesive above the PCB |
 | `slot_x`, `slot_cy`, `slot_len`, `slot_wid` | 1.6, 3.1, 3.7, 2.3 | Four mounting slots: centre from the short end and long edge, size. Sets the pillars and pegs |
-| `panel_x0`, `panel_x1` | 3.85, 84.1 | Ends of the e-paper glass on the board. Sets the lid's clamp corners and the USB-end pads |
+| `panel_x0`, `panel_x1` | 3.85, 84.1 | Ends of the e-paper glass on the board. Sets the lid's clamp corners and the USB-end clamp |
 | `aa_cx` | 46.6 | Centre of the active area along the board. Sets the window and pane position |
 | `fpc_y0`, `fpc_y1` | 6, 30.6 | Display ribbon where it wraps the FPC end |
 | `ant_x0`, `ant_x1`, `ant_y0` | 67, 84, 30 | 2.4 GHz spring antenna zone, top edge at the USB end |
@@ -167,7 +183,7 @@ The board's 2.4 GHz antenna is a spring antenna on the top edge at the USB end. 
 - **Size.** 135.6 x 59.6 x 24.5 mm body, lid 8.1 mm. The board is 12 mm longer than the E290, and the end wall is set by the IP67 jack's nut, so the case is about 4 mm taller.
 - **Hold-up.** C1 is on the board, so there is no hold-up bay; the desiccant pocket moves to the button side of the USB end.
 - **Antenna.** The ESP32-S3-MINI-1 antenna overhangs the board's top edge by 4.7 mm (x 70-86 mm); the inside is 0.8 mm wider than that overhang and the middle lid screw moves to x = 38 mm, so every screw stays 15 mm from the antenna (asserted).
-- **Print orientation** is the same as for the E290 (Print settings above): body floor down, lid and visor as exported, no supports. `check.sh` runs every interference test for both boards and the overhang test on `stl/revb/lid.stl` and `stl/revb/visor.stl`.
+- **Print orientation** is the same as for the E290 (Print settings above): every STL as exported, no supports. `check.sh` runs every interference test for both boards and the overhang test on every STL in `stl/revb/`. Rev B needs no USB-end clamp.
 - The J2 battery socket height (6 mm) and the panel position on the board (3.5 mm from the FPC end) are UNCONFIRMED until the first boards are measured.
 
 ## Changing the design
@@ -178,7 +194,8 @@ Install OpenSCAD 2021.01 or later. Edit parameters in the Customizer (they are g
 openscad -D 'part="body"' -D 'usb_panel="none"' -o body_no_jack.stl hardware/enclosure/enclosure.scad
 ```
 
-- `hardware/enclosure/render.sh` regenerates every STL (Rev B ones in `stl/revb/`), the pane SVG and the PNG previews.
-- `hardware/enclosure/check.sh` intersects the parts with each other and with models of the board, battery, USB-C jack and plug, hold-up bay and desiccant sachet, and fails if any pair overlaps. It first runs a self-test that a known overlap is reported, so a broken OpenSCAD setup cannot pass silently. It runs every test for both boards (`board = "e290"` and `"revb"`), then runs `overhang.py` on the lid and visor STLs of both and fails if either, as exported, has a downward face above the first layer steeper than 45 degrees from vertical. Run it after any parameter change, after `render.sh`.
+- `hardware/enclosure/render.sh` regenerates every STL (Rev B ones in `stl/revb/`), the pane SVG and the PNG previews (`images/print_*.png` show each part as it sits on the plate).
+- `hardware/enclosure/check.sh` intersects the parts with each other and with models of the board, battery, USB-C jack and plug, hold-up bay, desiccant sachet, pane and screws, and fails if any pair overlaps; it also checks that the USB-end clamp touches both the board and the pane, and turns the case through -30 to 55 degrees of tilt against the AMPS base (at 60 degrees the body meets the base plate). It first runs a self-test that a known overlap is reported, so a broken OpenSCAD setup cannot pass silently. It runs every test for both boards (`board = "e290"` and `"revb"`), then runs `overhang.py` on every STL in `stl/` and `stl/revb/` and fails if one, as exported, has a downward face above the first layer steeper than 45 degrees from vertical, or a flat roof longer than 10 mm. Run it after any parameter change, after `render.sh`.
+- `hardware/enclosure/export.sh <folder>` writes the print files for the E290 parts into a folder: a 3MF per part (print orientation, centred on the P1S plate, opens the right way up in Bambu Studio), a STEP per part (FreeCAD, faceted from the STL; set `FREECADCMD`, for example to `/mnt/c/Program Files/FreeCAD 26.3/bin/freecadcmd.exe` under WSL) and the pane SVG.
 
 Set `OPENSCAD=/path/to/openscad` for either script if OpenSCAD is not on the `PATH`.
