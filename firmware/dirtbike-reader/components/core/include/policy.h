@@ -6,6 +6,22 @@
 /* 0.5 s, 1, 2, 4, 8 s, then every 10 s forever. attempt counts from 0. */
 uint32_t backoff_ms(int attempt);
 
+/* Second watchdog (report 7.3): the pump is in range but the link never comes up. Reinit BLE after
+ * STACK_RESET_MS, restart after RESTART_MS, both counted only while the pump is being heard: coming
+ * back from PUMP_GONE_MS or more out of range starts them again, so that the first advert connects. */
+#define PUMP_GONE_MS 60000
+#define STACK_RESET_MS (10 * 60000)
+#define RESTART_MS (30 * 60000)
+typedef struct { /* all zero at boot; 0 = not set */
+    int64_t down_since, heard, silent_since, last_reset;
+} linkwd_t;
+enum linkwd_act { LW_OK, LW_STACK_RESET, LW_RESTART };
+void linkwd_scan(linkwd_t *w, int64_t now_ms);  /* a scan starts */
+void linkwd_heard(linkwd_t *w, int64_t now_ms); /* an advert from the pump */
+void linkwd_lost(linkwd_t *w, int64_t now_ms);  /* the link, or an attempt at one, ended */
+void linkwd_ready(linkwd_t *w);
+enum linkwd_act linkwd_check(linkwd_t *w, int64_t now_ms);
+
 /* At most `max` events per `window_ms`. */
 #define RATELIM_MAX 8
 typedef struct {

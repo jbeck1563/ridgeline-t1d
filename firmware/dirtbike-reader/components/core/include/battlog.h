@@ -22,6 +22,7 @@ typedef struct {
     uint8_t event;     /* enum battlog_event */
     uint8_t charger;   /* Rev B enum chg_state, or BATTLOG_CHG_UNKNOWN */
     bool usb, link;
+    uint8_t reset;     /* BL_BOOT: the esp_reset_reason_t, 0..15; 0 elsewhere and in older logs */
 } battlog_rec_t;
 
 typedef struct {
@@ -47,9 +48,12 @@ uint32_t battlog_first(const battlog_t *l);
 bool battlog_read(const battlog_t *l, uint32_t seq, battlog_rec_t *r);
 bool battlog_clear(battlog_t *l);
 
-#define BATTLOG_CSV_HEADER "batlog,seq,event,uptime_s,pump_time,mv,pct,usb,charger,link"
+#define BATTLOG_CSV_HEADER "batlog,seq,event,uptime_s,pump_time,mv,pct,usb,charger,link,reset"
 #define BATTLOG_CSV_MAX 112
 int battlog_csv(const battlog_rec_t *r, char *out, size_t cap); /* one row, no newline */
+
+/* Name of an esp_reset_reason_t; "?" outside the list. */
+const char *reset_name(int r);
 
 /* Serial command line: feed received bytes; a complete line gives a command. */
 enum battlog_cmd { BLC_NONE, BLC_DUMP, BLC_CLEAR };

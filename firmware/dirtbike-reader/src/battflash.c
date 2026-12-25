@@ -11,6 +11,7 @@
 #include "esp_log.h"
 #include "esp_ota_ops.h"
 #include "esp_partition.h"
+#include "esp_system.h"
 #include "esp_timer.h"
 #include "hal/usb_serial_jtag_ll.h"
 #ifdef BOARD_REVB
@@ -68,7 +69,8 @@ void battflash_event(enum battlog_event ev, int mv, int pct, bool link, uint32_t
         return;
     battlog_rec_t r = {.uptime_s = (uint32_t)(esp_timer_get_time() / 1000000), .pump_s = pump_s,
                        .mv = mv > 0 ? (uint16_t)mv : 0, .pct = pct < 0 ? 0xFF : (uint8_t)pct, .event = ev,
-                       .charger = BATTLOG_CHG_UNKNOWN, .usb = usb_present(), .link = link};
+                       .charger = BATTLOG_CHG_UNKNOWN, .usb = usb_present(), .link = link,
+                       .reset = ev == BL_BOOT ? (uint8_t)esp_reset_reason() : 0};
 #ifdef BOARD_REVB
     r.charger = revb_charger();
 #endif
@@ -88,12 +90,12 @@ void battflash_sample(int mv, int pct, bool link, uint32_t pump_s)
     n++;
 }
 
-void battflash_poll(void)
+bool battflash_poll(void)
 {
     static battlog_line_t line;
     uint8_t c;
     if (!part)
-        return;
+        return false;
     /* Straight from the receive FIFO: the console uses this port for output only. */
     while (usb_serial_jtag_ll_rxfifo_data_available() && usb_serial_jtag_ll_read_rxfifo(&c, 1) == 1) {
         enum battlog_cmd cmd = battlog_cmd_feed(&line, (char)c);
@@ -108,7 +110,7 @@ void battflash_poll(void)
         }
     }
     if (dumped < 0)
-        return;
+        return false;
     for (int i = 0; i < DUMP_SLICE && dump_at < dump_end; i++, dump_at++) {
         battlog_rec_t r;
         char row[BATTLOG_CSV_MAX];
@@ -122,4 +124,5 @@ void battflash_poll(void)
         printf("batlog end, %d records\n", dumped);
         dumped = -1;
     }
+    return dumped >= 0;
 }

@@ -5,6 +5,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "battlog.h"
 #include "board.h"
 #ifdef BOARD_REVB
 #include "revb.h"
@@ -33,14 +34,6 @@ static const char *TAG = "setup";
 static volatile enum { RUN, RESTART } outcome = RUN;
 static volatile bool upload_req;
 static char upload_msg[160]; /* the last upload's result, for the page */
-
-static const char *reset_name(int r)
-{
-    static const char *const N[] = {"unknown", "power-on", "external", "software", "panic", "interrupt watchdog",
-                                    "task watchdog", "other watchdog", "deep-sleep wake", "brown-out", "SDIO",
-                                    "USB", "JTAG", "eFuse", "power glitch", "CPU lockup"};
-    return r >= 0 && r < (int)(sizeof N / sizeof N[0]) ? N[r] : "?";
-}
 
 /* Bounded append: a long page is cut short, never written past the buffer. */
 static int add(char *b, int n, size_t cap, const char *fmt, ...)

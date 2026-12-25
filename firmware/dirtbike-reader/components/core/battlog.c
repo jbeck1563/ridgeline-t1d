@@ -29,7 +29,7 @@ void battlog_encode(const battlog_rec_t *r, uint8_t out[BATTLOG_REC_SIZE])
     out[14] = r->pct;
     out[15] = (uint8_t)(VERSION << 4 | r->event);
     out[16] = r->charger;
-    out[17] = (uint8_t)((r->usb ? FLAG_USB : 0) | (r->link ? FLAG_LINK : 0));
+    out[17] = (uint8_t)((r->usb ? FLAG_USB : 0) | (r->link ? FLAG_LINK : 0) | r->reset << 4);
     uint16_t crc = crc16(out, 18);
     out[18] = (uint8_t)crc;
     out[19] = (uint8_t)(crc >> 8);
@@ -41,7 +41,8 @@ bool battlog_decode(const uint8_t in[BATTLOG_REC_SIZE], battlog_rec_t *r)
         return false;
     *r = (battlog_rec_t){.seq = get32(in), .uptime_s = get32(in + 4), .pump_s = get32(in + 8),
                          .mv = (uint16_t)(in[12] | in[13] << 8), .pct = in[14], .event = in[15] & 15,
-                         .charger = in[16], .usb = in[17] & FLAG_USB, .link = in[17] & FLAG_LINK};
+                         .charger = in[16], .usb = in[17] & FLAG_USB, .link = in[17] & FLAG_LINK,
+                         .reset = in[17] >> 4};
     return true;
 }
 
@@ -107,6 +108,14 @@ bool battlog_clear(battlog_t *l)
     return true;
 }
 
+const char *reset_name(int r)
+{
+    static const char *const N[] = {"unknown", "power-on", "external", "software", "panic", "interrupt watchdog",
+                                    "task watchdog", "other watchdog", "deep-sleep wake", "brown-out", "SDIO",
+                                    "USB", "JTAG", "eFuse", "power glitch", "CPU lockup"};
+    return r >= 0 && r < (int)(sizeof N / sizeof N[0]) ? N[r] : "?";
+}
+
 int battlog_csv(const battlog_rec_t *r, char *out, size_t cap)
 {
     static const char *const EVENT[] = {"", "boot", "usb", "lowbatt", "off"};
@@ -121,9 +130,9 @@ int battlog_csv(const battlog_rec_t *r, char *out, size_t cap)
         snprintf(mv, sizeof mv, "%u", r->mv);
     if (r->pct != 0xFF)
         snprintf(pct, sizeof pct, "%u", r->pct);
-    return snprintf(out, cap, "batlog,%lu,%s,%lu,%s,%s,%s,%d,%s,%d", (unsigned long)r->seq, EVENT[r->event],
+    return snprintf(out, cap, "batlog,%lu,%s,%lu,%s,%s,%s,%d,%s,%d,%s", (unsigned long)r->seq, EVENT[r->event],
                     (unsigned long)r->uptime_s, when, mv, pct, r->usb, r->charger < 4 ? CHARGER[r->charger] : "",
-                    r->link);
+                    r->link, r->reset ? reset_name(r->reset) : "");
 }
 
 enum battlog_cmd battlog_cmd_feed(battlog_line_t *l, char c)

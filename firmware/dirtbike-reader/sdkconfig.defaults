@@ -26,6 +26,8 @@ CONFIG_BT_NIMBLE_ATT_PREFERRED_MTU=185
 CONFIG_BT_NIMBLE_MAX_CONNECTIONS=1
 CONFIG_BT_NIMBLE_MAX_CCCDS=8
 CONFIG_BT_NIMBLE_GAP_SERVICE=y
+# At INFO, NimBLE prints a line for every write to the pump, three or more a minute.
+CONFIG_BT_NIMBLE_LOG_LEVEL_WARNING=y
 
 # The ride loop runs the EC-JPAKE login (mbedTLS, P-256) on the main task: the 3584-byte default
 # overflows as soon as the pump's first login reply arrives.
