@@ -36,6 +36,8 @@ typedef struct {
     uint16_t mgdl;
     uint32_t reading_time;
     uint8_t arrow;     /* HomeScreenMirror trend icon, 0 means 4 (flat) */
+    uint32_t iob_mudaliar, iob_swan; /* ControlIQIOB, milliunits; type 1 (Swan 6 h) */
+    bool iob_silent;   /* never answer ControlIQIOB */
     int requests[256]; /* CURRENT_STATUS request count per opcode */
     int writes_control; /* writes to any non-allowlisted characteristic: must stay 0 */
     int qe_clears;

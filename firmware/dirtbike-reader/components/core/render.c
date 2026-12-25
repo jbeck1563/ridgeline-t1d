@@ -219,9 +219,17 @@ void render_main(fb_t *fb, const view_t *v, const ride_t *ride, int64_t pump_tim
         rect(fb, 0, 0, FB_W, 20, 1);
     int fg = !v->bar_alert;
     int x = text(fb, MARGIN, 3, v->clock[0] ? v->clock : "--:--", 2, fg);
-    int bw = text_w(v->bar, 2);
-    if (v->age[0] && x + 6 + text_w(v->age, 2) + 12 + bw <= FB_W - MARGIN) /* the clock always stays */
-        text(fb, x + 6, 3, v->age, 2, fg);
+    /* Then, while they fit before the bar: IOB (small label, like NOW), the reader battery (small
+     * when the large one does not fit), the reading age. The clock and the bar always stay. */
+    int bw = text_w(v->bar, 2), right = FB_W - MARGIN - bw - 10;
+    if (v->iob[0] && x + 10 + text_w("IOB", 1) + 3 + text_w(v->iob, 2) <= right)
+        x = text(fb, text(fb, x + 10, 10, "IOB", 1, fg) + 3, 3, v->iob, 2, fg);
+    if (v->batt[0] && x + 10 + text_w(v->batt, 2) <= right)
+        x = text(fb, x + 10, 3, v->batt, 2, fg);
+    else if (v->batt[0] && x + 8 + text_w(v->batt, 1) <= right)
+        x = text(fb, x + 8, 10, v->batt, 1, fg);
+    if (v->age[0] && x + 8 + text_w(v->age, 2) <= right)
+        text(fb, x + 8, 3, v->age, 2, fg);
     text(fb, FB_W - MARGIN - bw, 3, v->bar, 2, fg);
     if (!v->bar_alert)
         rect(fb, 0, 21, FB_W, 2, 1);

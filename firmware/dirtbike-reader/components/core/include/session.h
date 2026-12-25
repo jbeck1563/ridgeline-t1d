@@ -22,6 +22,9 @@ typedef struct {
     bool have_api;
     api_version_t api;
     uint32_t serial;
+    bool have_iob;
+    iob_t iob;
+    int64_t iob_mono_ms; /* local monotonic time the IOB arrived */
 } pump_data_t;
 
 typedef struct {

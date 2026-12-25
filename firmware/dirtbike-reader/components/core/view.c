@@ -76,6 +76,16 @@ void view_compute(const ui_in_t *in, int64_t now_ms, view_t *v)
         bar(v, b);
     }
 
+    if (p->have_iob && now_ms - p->iob_mono_ms <= IOB_FRESH_MS) {
+        uint32_t t = (p->iob.milliunits + 50) / 100; /* tenths of a unit, rounded half up */
+        snprintf(v->iob, sizeof v->iob, "%u.%uU", (unsigned)(t / 10 % 1000), (unsigned)(t % 10));
+    } else {
+        snprintf(v->iob, sizeof v->iob, "--");
+    }
+
+    if (in->have_batt)
+        snprintf(v->batt, sizeof v->batt, "%d%%", in->batt_pct < 0 ? 0 : in->batt_pct > 100 ? 100 : in->batt_pct);
+
     int64_t pn = pump_now(p, now_ms);
     if (pn >= 0)
         hhmm(v->now, (uint32_t)pn);

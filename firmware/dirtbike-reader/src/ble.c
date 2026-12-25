@@ -33,6 +33,9 @@ _Static_assert(CONFIG_ESP_MAIN_TASK_STACK_SIZE >= 8192, "main task stack too sma
 #include "nimble/nimble_port.h"
 #include "nimble/nimble_port_freertos.h"
 #include "policy.h"
+#ifdef BOARD_REVB
+#include "fuelgauge.h"
+#endif
 #include "power.h"
 #include "render.h"
 #include "session.h"
@@ -122,6 +125,8 @@ static struct {
     session_t sess;
     bool sess_active;
     pump_data_t pump;
+    uint32_t logged_egv_time; /* last reading written to the serial log */
+    int64_t logged_iob_ms;    /* last IOB written to the serial log */
     int attempt, auth_fail_consec;
     int secret_rejects; /* logins that rejected the stored secret since the last good one (W9) */
     bool bond_retry_done;
@@ -737,6 +742,26 @@ static void on_ready(int64_t now)
     (void)now;
 }
 
+/* One serial line per new reading, for whoever reads the log:
+ *   reading: glucose <mg/dL> mg/dL status <EGV status> pump time <s since 2008> age <s, -1 if no clock>
+ *   reading: iob <units> U type <0 Mudaliar, 1 Swan 6 h> remaining <s> pump time <s since 2008> */
+static void log_readings(int64_t now)
+{
+    const pump_data_t *p = &S.pump;
+    int64_t pn = pump_now(p, now);
+    if (p->have_egv && p->egv.reading_time != S.logged_egv_time) {
+        S.logged_egv_time = p->egv.reading_time;
+        int64_t age = pn - (int64_t)p->egv.reading_time; /* the clock estimate can trail a new reading by 1 s */
+        ESP_LOGI(TAG, "reading: glucose %u mg/dL status %u pump time %u age %lld s", p->egv.mgdl, p->egv.status,
+                 (unsigned)p->egv.reading_time, pn < 0 ? -1LL : (long long)(age < 0 ? 0 : age));
+    }
+    if (p->have_iob && p->iob_mono_ms != S.logged_iob_ms) {
+        S.logged_iob_ms = p->iob_mono_ms;
+        ESP_LOGI(TAG, "reading: iob %u.%03u U type %u remaining %u s pump time %lld", (unsigned)(p->iob.milliunits / 1000),
+                 (unsigned)(p->iob.milliunits % 1000), p->iob.type, (unsigned)p->iob.remaining_s, (long long)pn);
+    }
+}
+
 static void handle(const ev_t *e, int64_t now)
 {
     switch (e->type) {
@@ -933,6 +958,7 @@ static void handle(const ev_t *e, int64_t now)
         for (int c = 0; c < CHR_COUNT; c++)
             if (used_chr(c) && S.h_val[c] == e->handle) {
                 enum sess_result r = session_notify(&S.sess, (enum chr)c, e->data, e->len, now);
+                log_readings(now);
                 on_session_result(r, now);
                 if (S.st == ST_AUTH && S.sess.authed)
                     on_ready(now);
@@ -1071,6 +1097,7 @@ void ride_run(const pairing_t *pairing, const char *code)
     uint32_t last_reading = 0;
     unsigned live = 0;
     bool low_batt = false, pruned = false;
+    int batt_pct = -1; /* top bar: reader battery %, -1 until the first reading */
     button_t btn_state = {0};
     offreq_t offreq = {0};
     batt_t batt = {0};
@@ -1111,6 +1138,11 @@ void ride_run(const pairing_t *pairing, const char *code)
             if (bs == BATT_STOP)
                 controlled_stop_lowbatt(mv);
             low_batt = bs == BATT_WARN;
+#ifdef BOARD_REVB
+            batt_pct = fg_soc_pct();
+#else
+            batt_pct = batt.avg_mv > 0 ? batt_percent(batt.avg_mv) : -1; /* the smoothed voltage: no load jumps */
+#endif
             rtc_set_uptime((uint32_t)(now / 1000));
 #ifdef BOARD_REVB
             revb_charge_poll(); /* charge window 5..45 C, charger state to the log */
@@ -1148,6 +1180,7 @@ void ride_run(const pairing_t *pairing, const char *code)
         }
         ui_in_t in = {.pump = &S.pump, .link_up = S.link_up, .link_down_since_ms = S.link_down_since,
                       .problem = S.problem, .pairing_step = S.pairing_step, .low_batt = low_batt,
+                      .have_batt = batt_pct >= 0, .batt_pct = batt_pct,
                       .cold = display_temp_c() < COLD_WARN_C, .mmol = mmol, .low_mgdl = low_mgdl,
                       .off_armed = off_armed(&offreq, now)};
         view_t v;
