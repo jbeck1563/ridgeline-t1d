@@ -11,6 +11,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "battlog.h"
 #include "fake_pump.h"
 #include "jpake.h"
 #include "policy.h"
@@ -1134,6 +1135,115 @@ static void pbm(const char *dir, const char *name, const fb_t *fb)
 
 static int pix(const fb_t *fb, int x, int y) { return fb->px[(y * FB_W + x) >> 3] >> (7 - (x & 7)) & 1; }
 
+/* ---- battery log: a fake NOR flash of 3 sectors (writes only clear bits, erases whole sectors) ---- */
+#define BL_SECTORS 3
+static uint8_t nor[BL_SECTORS * BATTLOG_SECTOR];
+static int nor_erases[BL_SECTORS], nor_write_max = BATTLOG_REC_SIZE;
+static bool nor_read(uint32_t off, void *buf, size_t len)
+{
+    memcpy(buf, nor + off, len);
+    return true;
+}
+static bool nor_write(uint32_t off, const void *buf, size_t len)
+{
+    for (size_t i = 0; i < len && i < (size_t)nor_write_max; i++) /* fewer bytes: power lost mid-write */
+        nor[off + i] &= ((const uint8_t *)buf)[i];
+    return true;
+}
+static bool nor_erase(uint32_t off, size_t len)
+{
+    CHECK(off % BATTLOG_SECTOR == 0 && len % BATTLOG_SECTOR == 0 && off + len <= sizeof nor);
+    memset(nor + off, 0xFF, len);
+    for (size_t s = off / BATTLOG_SECTOR; s < (off + len) / BATTLOG_SECTOR; s++)
+        nor_erases[s]++;
+    return true;
+}
+
+static enum battlog_cmd feed_line(battlog_line_t *l, const char *s)
+{
+    enum battlog_cmd c = BLC_NONE;
+    for (; *s; s++)
+        c = battlog_cmd_feed(l, *s);
+    return c;
+}
+
+static void test_battlog(void)
+{
+    static const battlog_io_t io = {nor_read, nor_write, nor_erase};
+    battlog_rec_t in = {.seq = 0x01020304, .uptime_s = 86400, .pump_s = 599000000, .mv = 3812, .pct = 57,
+                        .event = BL_USB, .charger = 1, .usb = true, .link = true}, out;
+    uint8_t b[BATTLOG_REC_SIZE], bad[BATTLOG_REC_SIZE];
+    battlog_encode(&in, b);
+    CHECK(battlog_decode(b, &out));
+    CHECK(out.seq == 0x01020304 && out.uptime_s == 86400 && out.pump_s == 599000000 && out.mv == 3812 &&
+          out.pct == 57 && out.event == BL_USB && out.charger == 1 && out.usb && out.link);
+    for (int i = 0; i < BATTLOG_REC_SIZE * 8; i++) { /* any flipped bit is caught */
+        memcpy(bad, b, sizeof b);
+        bad[i / 8] ^= (uint8_t)(1 << i % 8);
+        CHECK(!battlog_decode(bad, &out));
+    }
+    memset(bad, 0xFF, sizeof bad);
+    CHECK(!battlog_decode(bad, &out)); /* blank flash */
+    memset(bad, 0, sizeof bad);
+    CHECK(!battlog_decode(bad, &out));
+
+    char row[BATTLOG_CSV_MAX];
+    battlog_csv(&in, row, sizeof row);
+    CHECK(!strcmp(row, "batlog,16909060,usb,86400,2026-12-24 20:53:20,3812,57,1,charging,1"));
+    battlog_rec_t none = {.pct = 0xFF, .charger = BATTLOG_CHG_UNKNOWN};
+    battlog_csv(&none, row, sizeof row);
+    CHECK(!strcmp(row, "batlog,0,,0,,,,0,,0"));
+    battlog_rec_t wide = {UINT32_MAX, UINT32_MAX, UINT32_MAX, UINT16_MAX, 254, BL_LOWBATT, 3, true, true};
+    CHECK(battlog_csv(&wide, row, sizeof row) < (int)sizeof row);
+
+    /* A flash that held something else: nothing in it reads as a record. */
+    battlog_t l;
+    host_rng(NULL, nor, sizeof nor);
+    CHECK(battlog_open(&l, &io, BL_SECTORS) && l.next == 0 && l.cap == 612);
+
+    /* Two and a half turns; reopened (rebooted) at every step around the sector and ring edges. */
+    for (uint32_t i = 0; i < 1530; i++) {
+        battlog_rec_t r = {.uptime_s = i * 120, .mv = 4000, .pct = 90, .event = BL_PERIODIC};
+        CHECK(battlog_append(&l, &r) && r.seq == i);
+        if (i % 204 < 2 || i % 204 > 201) {
+            CHECK(battlog_open(&l, &io, BL_SECTORS) && l.next == i + 1);
+            CHECK(battlog_read(&l, i, &out) && out.uptime_s == i * 120);
+        }
+    }
+    CHECK(nor_erases[0] == 3 && nor_erases[1] == 3 && nor_erases[2] == 2);
+    int kept = 0;
+    uint32_t oldest = UINT32_MAX;
+    for (uint32_t s = battlog_first(&l); s < l.next; s++)
+        if (battlog_read(&l, s, &out)) {
+            CHECK(out.seq == s && out.uptime_s == s * 120);
+            if (oldest == UINT32_MAX)
+                oldest = s;
+            kept++;
+        }
+    CHECK(kept == 510 && oldest == 1020); /* two full sectors and the half-filled one, no gaps */
+
+    /* Power lost in the middle of a write: that record is gone, the ones around it stay. */
+    battlog_rec_t r = {.mv = 3500};
+    nor_write_max = 9;
+    battlog_append(&l, &r);
+    nor_write_max = BATTLOG_REC_SIZE;
+    CHECK(battlog_open(&l, &io, BL_SECTORS) && l.next == 1530);
+    CHECK(battlog_append(&l, &r) && r.seq == 1531);
+    CHECK(battlog_open(&l, &io, BL_SECTORS) && l.next == 1532);
+    CHECK(battlog_read(&l, 1529, &out) && !battlog_read(&l, 1530, &out) && battlog_read(&l, 1531, &out) &&
+          out.mv == 3500);
+
+    CHECK(battlog_clear(&l) && battlog_open(&l, &io, BL_SECTORS) && l.next == 0);
+    CHECK(battlog_append(&l, &r) && r.seq == 0 && battlog_read(&l, 0, &out));
+
+    battlog_line_t line = {0};
+    CHECK(feed_line(&line, "batlog\r") == BLC_DUMP && feed_line(&line, "\n") == BLC_NONE);
+    CHECK(feed_line(&line, "batlog clear\r\n") == BLC_NONE); /* the \n after \r is an empty line */
+    CHECK(feed_line(&line, "batlog clear\n") == BLC_CLEAR);
+    CHECK(feed_line(&line, "batlog clear, please, all of it\n") == BLC_NONE);
+    CHECK(feed_line(&line, "xbatlog\n") == BLC_NONE && feed_line(&line, "batlog\n") == BLC_DUMP);
+}
+
 static void test_screens(const char *dir)
 {
     static fb_t fb;
@@ -1402,6 +1512,7 @@ int main(int argc, char **argv)
     test_alerts();
     test_stats();
     test_ridelog();
+    test_battlog();
     test_session();
     test_handshakes(getenv("HANDSHAKES") ? atoi(getenv("HANDSHAKES")) : 2000);
     test_screens(argc > 1 ? argv[1] : NULL);

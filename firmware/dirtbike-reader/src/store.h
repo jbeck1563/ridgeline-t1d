@@ -1,8 +1,8 @@
 /* Everything the reader keeps (report 7.4): the pairing blob, the setup page's settings, the
  * reset ring, the last ride summary and the ride upload queue in NVS; the setup page's code
  * handoff, uptime, the ride graph, the power samples and the running ride summary in RTC
- * memory. Nothing is written to flash while riding except once after a pairing; the ride
- * summary and its upload record are written once when the reader stops. */
+ * memory. Nothing here is written to flash while riding except once after a pairing (the battery
+ * log is battflash.c); the ride summary and its upload record are written once when the reader stops. */
 #pragma once
 #include <stdbool.h>
 #include <stdint.h>

@@ -3,6 +3,7 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "battflash.h"
 #include "board.h"
 #ifdef BOARD_REVB
 #include "revb.h"
@@ -1111,6 +1112,7 @@ void ride_run(const pairing_t *pairing, const char *code)
         if (got)
             handle(&e, now);
         supervise(now);
+        battflash_poll();
 
         if (holdup && holdup_update(&hold, power_battery_present()))
             power_lost_stop();
@@ -1135,14 +1137,17 @@ void ride_run(const pairing_t *pairing, const char *code)
             int64_t pn = pump_now(&S.pump, now); /* G18: a battery/air sample every 10 min for the upload */
             power_log_maybe(rtc_power(), st->ride_ms, pn > 0 ? (uint32_t)pn : 0, mv, air);
             enum batt_state bs = batt_update(&batt, mv, air);
-            if (bs == BATT_STOP)
-                controlled_stop_lowbatt(mv);
-            low_batt = bs == BATT_WARN;
 #ifdef BOARD_REVB
             batt_pct = fg_soc_pct();
 #else
             batt_pct = batt.avg_mv > 0 ? batt_percent(batt.avg_mv) : -1; /* the smoothed voltage: no load jumps */
 #endif
+            if (bs == BATT_STOP) {
+                battflash_event(BL_LOWBATT, mv, batt_pct, S.link_up, pn > 0 ? (uint32_t)pn : 0);
+                controlled_stop_lowbatt(mv);
+            }
+            low_batt = bs == BATT_WARN;
+            battflash_sample(mv, batt_pct, S.link_up, pn > 0 ? (uint32_t)pn : 0);
             rtc_set_uptime((uint32_t)(now / 1000));
 #ifdef BOARD_REVB
             revb_charge_poll(); /* charge window 5..45 C, charger state to the log */
@@ -1158,6 +1163,8 @@ void ride_run(const pairing_t *pairing, const char *code)
         bool off = off_confirm(&offreq, b, now); /* W17: a second hold after a release */
         if (off || auto_off_due(S.link_up, S.link_down_since, now)) {
             ESP_LOGW(TAG, "off: %s", off ? "button held twice" : "no pump link for 3 h");
+            int64_t pn = pump_now(&S.pump, now);
+            battflash_event(BL_OFF, power_vbat_mv(), batt_pct, S.link_up, pn > 0 ? (uint32_t)pn : 0);
             end_link();
             store_save_ride();
             power_off(off ? NULL : "NO PUMP 3 HOURS");
