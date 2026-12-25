@@ -9,12 +9,16 @@ CONFIG_MBEDTLS_ECJPAKE_C=y
 CONFIG_MBEDTLS_HKDF_C=y
 CONFIG_MBEDTLS_ECP_DP_SECP256R1_ENABLED=y
 
-# NimBLE central only, one connection, bonds persisted in NVS.
+# NimBLE central, one connection, bonds persisted in NVS. The peripheral role stays on although
+# the reader never advertises: it is what builds NimBLE's GATT server, and only the GATT server
+# registers the ATT handlers for incoming notifications and indications. Without it every
+# notification from the pump is dropped below the application (ble.c checks this at build time).
 CONFIG_BT_ENABLED=y
 CONFIG_BT_NIMBLE_ENABLED=y
 CONFIG_BT_NIMBLE_ROLE_CENTRAL=y
 CONFIG_BT_NIMBLE_ROLE_OBSERVER=y
-CONFIG_BT_NIMBLE_ROLE_PERIPHERAL=n
+CONFIG_BT_NIMBLE_ROLE_PERIPHERAL=y
+CONFIG_BT_NIMBLE_GATT_SERVER=y
 CONFIG_BT_NIMBLE_ROLE_BROADCASTER=n
 CONFIG_BT_NIMBLE_NVS_PERSIST=y
 CONFIG_BT_NIMBLE_SM_SC=y
@@ -22,6 +26,10 @@ CONFIG_BT_NIMBLE_ATT_PREFERRED_MTU=185
 CONFIG_BT_NIMBLE_MAX_CONNECTIONS=1
 CONFIG_BT_NIMBLE_MAX_CCCDS=8
 CONFIG_BT_NIMBLE_GAP_SERVICE=y
+
+# The ride loop runs the EC-JPAKE login (mbedTLS, P-256) on the main task: the 3584-byte default
+# overflows as soon as the pump's first login reply arrives.
+CONFIG_ESP_MAIN_TASK_STACK_SIZE=16384
 
 # Reliability (report 7.4).
 CONFIG_ESP_TASK_WDT_EN=y

@@ -22,6 +22,14 @@
 #include "host/ble_hs.h"
 #include "services/gatt/ble_svc_gatt.h"
 #include "host/util/util.h"
+
+/* NimBLE handles incoming notifications and indications in its GATT server: without it they are
+ * dropped before any GAP event, and the pump's login replies never reach the session. */
+#if !MYNEWT_VAL(BLE_GATTS) || !MYNEWT_VAL(BLE_ATT_SVR_NOTIFY)
+#error "NimBLE GATT server is off: incoming notifications would be dropped (sdkconfig.defaults)"
+#endif
+/* The EC-JPAKE login runs on the main task and peaks at about 3.6 KB of stack (desk rig). */
+_Static_assert(CONFIG_ESP_MAIN_TASK_STACK_SIZE >= 8192, "main task stack too small for the EC-JPAKE login");
 #include "nimble/nimble_port.h"
 #include "nimble/nimble_port_freertos.h"
 #include "policy.h"
@@ -416,11 +424,6 @@ static int write_cb(uint16_t conn, const struct ble_gatt_error *err, struct ble_
     post(&e);
     return 0;
 }
-
-/* shortcut: ESP-IDF 5.5.0's ble_hs_deinit() calls ble_gatts_stop() even when the GATT server is
- * compiled out (central-only, ROLE_PERIPHERAL=n), so the link fails. The reader registers no
- * services, so there is nothing to stop. Remove when the pinned ESP-IDF defines it itself. */
-void ble_gatts_stop(void) {}
 
 static void host_task(void *arg)
 {
