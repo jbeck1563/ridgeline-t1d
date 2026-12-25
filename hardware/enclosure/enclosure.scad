@@ -39,10 +39,12 @@ brd_panel_stack = 1.4;  // EPD 1.20 +-0.10 (DKE drawing; GDEY029T94 about the sa
 // PCB back to the lowest part over the battery: E290 2x20 header tips (Heltec drawing); Rev B the J2 battery socket
 // (JST S2B-PH-SM4-TB, height UNCONFIRMED: taken as 6.0)
 brd_back_h = revb ? 6.0 : 9.0;
-slot_x = 2.17;          // mounting slot centre from each short end, Heltec drawing (83.62 x 28.99 between centres)
-slot_len = 3.7;         // slot length along y (long axis: Heltec drawing), size UNCONFIRMED (photo)
-slot_wid = 2.3;         // slot width along x, UNCONFIRMED (photo)
-slot_cy = 3.82;         // slot centre from each long edge, Heltec drawing (slot spans 1.97..5.67)
+// Mounting slots of the V0.3.1 board, UNCONFIRMED: the Heltec drawing (83.62 x 28.99 between centres) shows an older
+// board; two photos, a printed case and a reference model give 83.6..84.8 x 30.0..30.5 (README, Check the slots first)
+slot_x = 2.0;           // slot centre from each short end
+slot_len = 3.3;         // slot length along y
+slot_wid = 2.3;         // slot width along x
+slot_cy = 3.2;          // slot centre from each long edge (slot spans 1.55..4.85)
 slot_y = 3.05;          // peg centre: low in the slot, clear of the battery socket
 panel_l = 79.0;         // EPD glass length (DKE drawing; GDEY029T94 the same)
 // EPD glass start on the board: Rev B bonding line (hardware/rev-b/README.md); E290 glass centred on the board,
@@ -63,7 +65,7 @@ ant_y0 = revb ? 36.6 : 30; ant_y1 = revb ? 41.7 : brd_w;
 jst_x0 = 81.8; jst_x1 = 87;  // battery socket (1.25 mm 2-pin, Heltec: SH1.25-2P) on the PCB back, UNCONFIRMED (photo)
 jst_y0 = 4.2;  jst_y1 = 12.5;
 usb_cy = revb ? 27.5 : 18.5;  // USB-C centre on the USB end, on the PCB back (E290 UNCONFIRMED, photo)
-btn_x = revb ? [50] : [62.5, 69.2, 76.6];  // E290: RST, GPIO21 user button, BOOT on the bottom edge, UNCONFIRMED (photo); Rev B: SW1
+btn_x = revb ? [50] : [62.7, 69.7, 76.6];  // E290: RST, GPIO21 user button, BOOT on the bottom edge, UNCONFIRMED (photos, reference model); Rev B: SW1
 btn_i = revb ? 0 : 1;   // the user button the plunger presses
 // Rev B part bodies on the PCB back (F.Fab outlines, board frame): [x0, x1, y0, y1, height]
 rb_parts = [[59.0, 67.0, 25.55, 33.25, 6.0],  // J2 battery socket
@@ -97,7 +99,7 @@ pad_t = 3.0;            // EPDM pad under each board corner, free
 pad_c = 2.0;            // pad when the lid is closed (33% compression)
 post_wx = 3.0;          // board support pillar footprint at each slot
 post_wy = revb ? 2.8 : 2 * (jst_y0 - 0.2 - slot_y); // E290: 0.2 mm off the battery socket (photo-derived position)
-peg_x = 2.0; peg_y = 1.8; peg_proud = 1.0; // locating pegs through the slots
+peg_x = 1.7; peg_y = 1.8; peg_proud = 1.0; // locating pegs through the slots
 peg_chamfer = 0.5;      // lead-in on the peg tips
 clip_x0 = 76; clip_y = 6.0; clip_gap = 2.0; clip_h = 6; // pigtail clip on the floor
 
@@ -166,13 +168,24 @@ cap_h = c1_w + 0.5 + perf_t; // hold-up bay height above the floor
 
 /* [Other ports] */
 button21 = true;        // sealed glove button for GPIO21: TPU dome boot outside, PETG plunger inside
-btn_z = revb ? -0.8 : -1.0;        // side button centre relative to the PCB back face, UNCONFIRMED
-btn_face_y = revb ? -0.4 : -0.5;   // button actuator face, past the board edge, UNCONFIRMED (E290 photo; Rev B SKRTLAE010)
+// E290: the buttons sit on the PCB back and are pressed up toward the PCB. All UNCONFIRMED: midway
+// between the V0.3.1 photos (Heltec's FCC report and product page, +-0.2 mm) and a reference model of the board (README,
+// Measure before you print); btn_travel is typical. check.sh tests the wedge against both sources' figures.
+btn_h = 2.65;           // PCB back to the actuator's face
+btn_prot = 0.55;        // actuator proud of the switch body
+btn_travel = 0.25;      // actuator travel to the click
+btn_act_y = 1.7; btn_act_w = 3.0; btn_act_l = 2.5;    // actuator centre from the board edge, size along x and y
+btn_body_w = 4.0; btn_body_y0 = 0.1; btn_body_y1 = 3.3; // switch body: size along x, and its two faces along y
+// Rev B SW1 (SKRTLAE010) is pressed sideways, by a paddle
+btn_z = -0.8;           // side button centre relative to the PCB back face, UNCONFIRMED
+btn_face_y = -0.4;      // side button actuator face, past the board edge, UNCONFIRMED
 btn_gap = 0.3;          // plunger paddle to button at rest
 btn_rod = 3.6;          // square plunger rod (square = cannot turn)
-paddle_t = 2.0; paddle_w = 5.0;
+paddle_t = 2.0; paddle_w = 5.0; // Rev B paddle; the E290 wedge has the same width
+btn_stroke = 2.8;       // full boot press; the dome is flush with the wall at boot_dome_h - boot_flange_t
+wedge_ang = 18;         // press face of the wedge, behind its 45 degree lead-in (see button_plunger)
 boot_flange_d = 12; boot_flange_t = 1.2;
-boot_dome_d = 10; boot_dome_h = 3.5; boot_wall = 0.9;
+boot_dome_d = 10; boot_dome_h = 4.2; boot_wall = 0.9; // the height also sets the nub, which must enter the rod hole
 
 /* [Mount] */
 knuckle_r = 9;          // knuckle radius around the pivot
@@ -230,6 +243,16 @@ btn_face = in_y0 - rim_w - face_proud;          // flat outer face at the boot
 btn_cb = btn_face + boot_flange_t;              // counterbore floor
 paddle_y1 = btn_face_y - btn_gap;
 paddle_y0 = paddle_y1 - paddle_t;
+// E290 wedge profile (y, z), plunger at rest and centred in its hole. Under load the rod drops by tol onto the guide shelf.
+act_z = z_pcb_back - btn_h;
+act_y0 = btn_act_y - btn_act_l / 2;             // actuator edge on the wall side: the ramp meets it first
+wedge_rest = tol + 0.15;                        // ramp below that edge at rest: clear of the switch even with the rod at the top of its hole
+wedge_yt = act_y0 - wedge_rest - tol;           // lead-in ends, press face starts: level with the actuator once the rod has dropped
+wedge_top = act_z + tol + (wedge_yt - act_y0 + btn_stroke) * tan(wedge_ang);
+wedge_nose = 1.0;                               // the wedge reaches this far past the actuator's edge at rest
+wedge_back = in_y0 + 0.4;                       // its shoulders are wider than the hole: the plunger cannot fall out
+btn_click = act_y0 - wedge_yt + btn_travel / tan(wedge_ang); // boot stroke at which the switch clicks
+shelf_y1 = aa_cy - bat_w / 2 - bat_clear;       // the guide shelf under the rod ends in line with the battery fence
 mid_x = (in_x0 + in_x1) / 2;
 scr_x = [in_x0 + 6, revb ? mid_screw_x : mid_x, in_x1 - 6];
 screws = [for (x = scr_x) for (y = [in_y0 - screw_e, in_y1 + screw_e]) [x, y]];
@@ -258,7 +281,15 @@ if (!revb) { // Rev B's USB-end corners are past the pane: the lid clamps them d
     assert(brd_l - slot_x - peg_x / 2 - clamp_x0 >= 0.4, "USB-end clamp foot is too short between the glass and the peg");
     assert(aa_cx + pocket_l / 2 - clamp_x1 >= 0.3, "USB-end clamp runs past the pane pocket");
 }
-assert(paddle_y0 > in_y0 + 0.8, "plunger paddle does not fit between wall and button");
+if (revb) assert(paddle_y0 > in_y0 + 0.8, "plunger paddle does not fit between wall and button");
+else {
+    assert(btn_travel + (act_y0 - btn_body_y0) * tan(wedge_ang) <= btn_prot, "the wedge hits the switch body before the switch clicks");
+    assert(wedge_top - tol - act_z >= btn_travel + 0.2, "the wedge lifts the actuator too little");
+    assert(act_y0 - btn_stroke >= wedge_back, "the wedge is longer than the space inside the wall");
+    echo(str("button: clicks at ", btn_click, " mm of boot stroke; full stroke ", btn_stroke, " mm lifts ", wedge_top - tol - act_z,
+             " mm (switch travel ", btn_travel, " mm)"));
+}
+assert(btn_stroke <= boot_dome_h - boot_flange_t, "full stroke is past flush with the wall");
 echo(str("body ", in_l + 2 * rim_w, " x ", in_w + 2 * rim_w, " x ", body_h, " mm, lid ", lid_t, " mm"));
 echo(str("screws: M3 x ", screw_l, " (lid and mount adapter); pivot bolt: M5 x ", ceil(2 * ear_t + ear_gap + 2)));
 assert(screw_l - lid_t <= ins_l + 1.2 && screw_l - lid_t >= 0.75 * ins_l, "lid screw does not suit the insert depth");
@@ -309,7 +340,7 @@ module dtear2d(d, flat) { teardrop2d(d, flat - d / 2); }
 // prisms along +x and along -y with a 2D profile whose y is world z (teardrop point up)
 module along_x(l) { rotate([90, 0, 90]) linear_extrude(l) children(); }
 module along_neg_y(l) { rotate([90, 0, 0]) linear_extrude(l) children(); }
-// keyed plunger rod: a square with a 45 degree roof, so it fits only paddle-up and prints without support
+// keyed plunger rod: a square with a 45 degree roof, so it fits only one way up and prints without support
 module rod2d(o = 0) {
     offset(delta = o) union() {
         square(btn_rod, center = true);
@@ -385,6 +416,10 @@ module body_internals() {
         translate([clip_x0, y, 0]) cube([5, 1.2, floor_t + clip_h]);
     // blind boss for the mount adapter inserts (no hole through the floor)
     for (p = adapter_ins) translate(p) cylinder(d = boss_d, h = boss_top);
+    // guide shelf under the plunger, up to the button: takes the wedge's down force within 1 mm of the
+    // actuator, so the rod can only tip by its play in the hole (check.sh tests that). It stops where the battery starts. Its top is level with the floor of the rod hole.
+    if (button21 && !revb) translate([btn_x[btn_i] - paddle_w / 2 - 1, in_y0, 0])
+        cube([paddle_w + 2, shelf_y1 - in_y0, btn_az - btn_rod / 2 - tol]);
     // ribs closing the hold-up bay (button side) and the desiccant pocket (antenna side) at the USB end
     for (y = revb ? [cap_y1] : [cap_y1, desic_y0]) translate([end_x0, y, 0]) cube([in_x1 - end_x0 + 0.5, rib_t, floor_t + rib_h]);
 }
@@ -539,20 +574,56 @@ module amps_base() {
 paddle_z0 = btn_az - btn_rod / 2 - 1;
 paddle_z1 = min(btn_cz + 1.5, body_h - 0.4);
 module button_plunger() {
-    // paddle flat on the bed (local z = board -y, local y = board z), keyed rod up
-    translate([-paddle_w / 2, 0, 0]) cube([paddle_w, paddle_z1 - paddle_z0, paddle_t]);
-    translate([0, btn_az - paddle_z0, 0]) linear_extrude(paddle_y1 - btn_cb) rod2d();
+    if (revb) {
+        // paddle flat on the bed (local z = board -y, local y = board z), keyed rod up
+        translate([-paddle_w / 2, 0, 0]) cube([paddle_w, paddle_z1 - paddle_z0, paddle_t]);
+        translate([0, btn_az - paddle_z0, 0]) linear_extrude(paddle_y1 - btn_cb) rod2d();
+    } else {
+        // wedge nose on the bed (same axes), keyed rod up. The 45 degree lead-in only brings the wedge up to the
+        // actuator. The press face is shallow because the switch body reaches out past the actuator: a 45 degree face
+        // would hit the body before the actuator had moved. It also clicks over a range of button heights.
+        nose = act_y0 + wedge_nose; z0 = btn_az - btn_rod / 2;
+        translate([0, -z0, nose]) rotate([-90, 0, 0]) rotate([90, 0, 90]) linear_extrude(paddle_w, center = true)
+            polygon([[nose, z0], [nose, act_z - wedge_rest - wedge_nose], [wedge_yt, act_z + tol],
+                     [act_y0 - btn_stroke, wedge_top], [wedge_back, wedge_top], [wedge_back, z0]]);
+        // the rod ends just inside the wedge: its pointed top is higher than the ramp
+        translate([0, btn_rod / 2, nose - wedge_back - 0.5]) linear_extrude(wedge_back + 0.5 - btn_cb) rod2d();
+    }
 }
-module place_plunger() {
-    translate([btn_x[btn_i], paddle_y1, paddle_z0]) rotate([90, 0, 0]) button_plunger();
+// push = boot stroke, drop = how far the rod has moved down in its hole (tol = resting on the shelf)
+module place_plunger(push = 0, drop = 0) {
+    translate([btn_x[btn_i], (revb ? paddle_y1 : act_y0 + wedge_nose) + push, (revb ? paddle_z0 : btn_az - btn_rod / 2) - drop])
+        rotate([90, 0, 0]) button_plunger();
+}
+// worst case under load: dropped onto the shelf and tipped over the shelf's end until the rod's outer end meets the
+// roof of its hole (`extra` degrees further). The 45 degree roof gives tol * sqrt(2) of play above the rod.
+module place_plunger_tipped(push, extra = 0) {
+    translate([0, shelf_y1, btn_az - btn_rod / 2 - tol])
+        rotate([-atan(tol * (1 + sqrt(2)) / (shelf_y1 - btn_cb - push)) - extra, 0, 0])
+            translate([0, -shelf_y1, -(btn_az - btn_rod / 2 - tol)]) place_plunger(push, tol);
+}
+// E290 user button on the PCB back, its actuator pressed in by `pressed`
+module button_actuator(x, pressed = 0) {
+    translate([x - btn_act_w / 2, act_y0, act_z + pressed]) cube([btn_act_w, btn_act_l, btn_prot]);
+}
+module button_body(x) {
+    translate([x - btn_body_w / 2, btn_body_y0, act_z + btn_prot]) cube([btn_body_w, btn_body_y1 - btn_body_y0, btn_h - btn_prot]);
+}
+// nub: the inner cone (r = c - z, see button_boot) meets it under the top wall
+boot_c = boot_dome_d / 2 + boot_flange_t - boot_wall * sqrt(2);
+nub_r = boot_c - (boot_dome_h - boot_wall);
+assert(nub_r <= btn_rod / 2 + tol - 0.2, "the boot's nub does not fit into the rod hole: the boot could not push the plunger");
+// the nub pushed in by `push`, for check.sh
+module boot_nub(push = 0) {
+    translate([btn_x[btn_i], btn_cb + push, btn_az]) rotate([90, 0, 0]) cylinder(r = nub_r, h = boot_dome_h, $fn = 64);
 }
 module button_boot() {
     // flange ring on the bed and a 45 degree cone above it, hollow, with a solid nub in the middle that
     // presses the rod: every inside and outside face is at 45 degrees or steeper, so TPU prints it unsupported
     dr = boot_dome_d / 2; fr = boot_flange_d / 2; ft = boot_flange_t; dh = boot_dome_h; w = boot_wall;
     ri = dr - w;                                // cavity radius inside the flange
-    c = dr + ft - w * sqrt(2);                  // inner cone: r = c - z, the outer cone (r = dr + ft - z) less the wall
-    nr = c - (dh - w);                          // nub radius: the inner cone meets it under the top wall
+    c = boot_c;                                 // inner cone: r = c - z, the outer cone (r = dr + ft - z) less the wall
+    nr = nub_r;
     assert(nr > 1.5 && c - ri > 0, "button boot cone does not close");
     rotate_extrude($fn = 64) polygon([[0, 0], [nr, 0], [nr, dh - w], [ri, c - ri], [ri, 0], [fr, 0], [fr, ft],
                                       [dr, ft], [dr + ft - dh, dh], [0, dh]]);
@@ -637,7 +708,7 @@ module usb_clamp() {
 
 // ---------------- assembly preview ----------------
 // board and battery envelope: used for the preview and by check.sh for interference tests
-module board_envelope() {
+module board_envelope(user_button = true) {
     color("DimGray") difference() {
         translate([0, 0, z_pcb_back]) cube([brd_l, brd_w, brd_pcb_t]);
         if (!revb) for (s = slots) translate([s[0] - slot_wid / 2, (s[2] < 0 ? slot_cy : brd_w - slot_cy) - slot_len / 2, 0]) cube([slot_wid, slot_len, 50]);
@@ -654,7 +725,11 @@ module board_envelope() {
         color("Black") translate([hdr_x0, brd_w - 5.2, z_pcb_back - brd_back_h]) cube([hdr_l, 5.2, brd_back_h]);
         color("White") translate([jst_x0, jst_y0, z_pcb_back - 4.5]) cube([jst_x1 - jst_x0, jst_y1 - jst_y0, 4.5]);
     }
-    color("White") for (x = btn_x) translate([x - 1.5, btn_face_y, btn_cz - 1]) cube([3, 1, 2]);
+    if (revb) color("White") translate([btn_x[0] - 1.5, btn_face_y, btn_cz - 1]) cube([3, 1, 2]);
+    else for (i = [0 : 2]) if (user_button || i != btn_i) {
+        color("Silver") button_body(btn_x[i]);
+        color("White") button_actuator(btn_x[i]);
+    }
     color("SlateGray") translate([bat_x0, aa_cy - bat_w / 2, z_bat]) cube([bat_l, bat_w, bat_t]);
 }
 module pane() {
@@ -691,6 +766,9 @@ module assembly() {
     }
 }
 
+// half space for the section preview through the user button
+module cut() { intersection() { translate([btn_x[btn_i] - 10, btn_face - 5, body_h - 12]) cube([10, 20, 30]); children(); } }
+
 if (part == "body") body();
 else if (part == "lid") rotate([180, 0, 0]) translate([0, 0, -lid_t]) lid(); // outer face on the bed
 else if (part == "usb_clamp") rotate([180, 0, 0]) translate([0, 0, -z_pcb_front - recess_d]) usb_clamp(); // pane face on the bed
@@ -703,6 +781,16 @@ else if (part == "pane_template") pane_template();
 else if (part == "pane_template_2d") pane_template_2d();
 else if (part == "usb_clamp_view") { // preview: the clamp on the board's USB end, lid off
     color("SteelBlue") body(); board_envelope(); color("Orange") usb_clamp();
+}
+else if (part == "button_view") { // preview: section through the user button, at rest (left) and clicked (right)
+    for (v = [[0, 0, 0, 0], [22, btn_click, tol, btn_travel]]) translate([0, v[0], 0]) {
+        color("SteelBlue") render() cut() body();
+        color("DarkGreen") render() cut() translate([0, 0, z_pcb_back]) cube([brd_l, brd_w, brd_pcb_t]);
+        color("Silver") render() cut() button_body(btn_x[btn_i]);
+        color("Red") render() cut() button_actuator(btn_x[btn_i], v[3]);
+        color("Gold") render() cut() place_plunger(v[1], v[2]);
+        color("DimGray") render() cut() { if (v[1] == 0) place_boot(); else boot_nub(v[1]); } // the pressed dome is not modelled
+    }
 }
 else if (part == "assembly") {
     // the case tilts about the pivot; the base sits below it

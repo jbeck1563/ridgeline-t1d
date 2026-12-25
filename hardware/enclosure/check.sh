@@ -17,6 +17,10 @@ empty() { grep -q 'Current top level object is empty' <<<"$1" && ! grep -qE '^(E
 check() { # label scad-expression
   if empty "$(run "$2")"; then echo "ok    $variant  $1"; else echo "FAIL  $variant  $1"; fail=1; fi
 }
+touches() { # label scad-expression: the pair must overlap (the test moves one part by a hair, or to its end position)
+  # only a rendered solid counts: an OpenSCAD error must not pass
+  if grep -q 'Top level object is a 3D object' <<<"$(run "$2")"; then echo "ok    $variant  $1"; else echo "FAIL  $variant  $1"; fail=1; fi
+}
 for variant in e290 revb; do
   # self-test: a real overlap must be reported, or every "ok" below means nothing
   if empty "$(run 'intersection() { body(); translate([0, 0, body_h - 1]) lid(); }')"; then
@@ -56,6 +60,30 @@ for variant in e290 revb; do
     check "USB-end clamp vs USB jack" 'intersection() { usb_clamp(); usb_jack(); }'
     check "USB-end clamp vs hold-up"  'intersection() { usb_clamp(); holdup_bay(); }'
     check "USB-end clamp vs desiccant" 'intersection() { usb_clamp(); desiccant(); }'
+    # GPIO21 button wedge. Under load the rod rests on the guide shelf, tol below the middle of its hole.
+    u='btn_x[btn_i]'
+    check "wedge at rest, rod raised by its play, vs board and button" 'intersection() { place_plunger(0, -tol * sqrt(2)); board_envelope(); }'
+    check "wedge at rest vs hold-up"  'intersection() { place_plunger(); holdup_bay(); }'
+    check "wedge at the click vs switch body"  "intersection() { place_plunger(btn_click, tol); button_body($u); }"
+    check "wedge at the click vs pressed actuator" "intersection() { place_plunger(btn_click - 0.02, tol); button_actuator($u, btn_travel); }"
+    touches "wedge clicks the button at btn_click" "intersection() { place_plunger(btn_click + 0.02, tol); button_actuator($u, btn_travel); }"
+    touches "full stroke lifts the actuator 0.2 past its travel" "intersection() { place_plunger(btn_stroke, tol); button_actuator($u, btn_travel + 0.2); }"
+    for push in 0 btn_click btn_stroke; do
+      check "wedge pushed $push vs body"  "intersection() { body(); place_plunger($push, tol - 0.01); } // it slides on the shelf"
+      check "wedge pushed $push vs board, battery, other buttons" "intersection() { place_plunger($push); board_envelope(false); }"
+      check "wedge pushed $push vs lid"   "intersection() { translate([0, 0, body_h]) lid(); place_plunger($push); }"
+    done
+    touches "tipped by all its play, full stroke still lifts 0.15 past the travel" "intersection() { place_plunger_tipped(btn_stroke); button_actuator($u, btn_travel + 0.15); }"
+    touches "hole and shelf stop the rod tipping further" 'intersection() { body(); place_plunger_tipped(btn_stroke, 1); }'
+    # the two sources for the button (edge of the actuator from the board edge, height): photos, reference model
+    for b in "0.65 2.45" "0.25 2.8"; do
+      read -r y h <<<"$b"; a="translate([$u - 1.5, $y, z_pcb_back - $h"
+      check "button at y $y, height $h: not pressed at rest" "intersection() { place_plunger(0, tol); $a]) cube([3, 2, 0.5]); }"
+      touches "button at y $y, height $h: full stroke, rod tipped, clicks" "intersection() { place_plunger_tipped(btn_stroke); $a + btn_travel]) cube([3, 2, 0.5]); }"
+    done
+    check "boot nub enters the rod hole"  'intersection() { body(); translate([0, 0.01, 0]) boot_nub(btn_stroke); }'
+    touches "wedge shoulders stop the plunger falling out" 'intersection() { body(); place_plunger(-0.5); }'
+    touches "lid holds the board down against the button force (FPC end)" 'intersection() { translate([0, 0, body_h - 0.02]) lid(); board_envelope(); }'
     check "hold-up bay vs body"       'intersection() { body(); holdup_bay(); }'
     check "hold-up bay vs board"      'intersection() { holdup_bay(); board_envelope(); }'
     check "hold-up bay vs USB jack"   'intersection() { holdup_bay(); usb_jack(); }'
