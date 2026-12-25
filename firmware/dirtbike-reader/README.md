@@ -144,7 +144,7 @@ To view rides: open the Ridgeline page and the **Rides** tab (newest upload firs
 
 | Screen | Meaning |
 | --- | --- |
-| Big number, arrow, top bar `14:32 2m ... PUMP OK`, `NOW 14:34` on the right | Current: the reading taken at 14:32 on the pump's clock, 2 minutes old. `NOW` is the pump's clock now. |
+| Big number, arrow, top bar `14:32 IOB 2.4U 78% ... PUMP OK`, `NOW 14:34` on the right | Current: the reading taken at 14:32 on the pump's clock. `IOB` is the insulin on board the pump shows (`IOB --` once it is over 6 minutes old). `78%` is the reader's battery. The reading's age (`2m`) follows only when the bar has room. `NOW` is the pump's clock now. |
 | **Whole screen black, white digits, bar `LOW GLUCOSE`** | The value shown is at or below the low threshold (default 3.9 mmol/L), or `LO`, or the pump shows its own low alert icon for this reading. It stays black while the value is shown at all (up to 15 minutes old). |
 | Bar `FALLING FAST` | The pump's arrow is the steepest down arrow and the value is below 5.5 mmol/L (99 mg/dL), but not low yet. |
 | Bar `HIGH GLUCOSE` | `HI`, or the pump shows its own high alert icon for this reading. |
