@@ -105,7 +105,7 @@
 <div class="tablewrap"><table>
 <tr><th>Part</th><th>Exact part</th><th>Qty</th><th>Notes</th></tr>
 <tr><td>Main board</td><td>Heltec Vision Master E290, <b>no-LoRa</b> (HT-VME290). ESP32-S3R8, 16 MB flash, 2.9 in e-paper DEPG0290BNS800F6 (SSD1680)</td><td>1</td><td>Display, button, charger and battery socket are already on the board. Comes with a plug lead for its 1.25 mm 2-pin battery socket (Heltec: SH1.25-2P).</td></tr>
-<tr><td>Battery</td><td>PL103665 LiPo, 3.7 V, 3000 mAh, with protection circuit (10 x 36 x 68 mm)</td><td>1</td><td>Sold with a PH-2.0 plug that does <b>not</b> fit the board: re-terminate it (<a href="#power">section 5</a>).</td></tr>
+<tr><td>Battery</td><td>LiPo, 3.7 V, with protection circuit, up to 6 x 36 x 68 mm</td><td>1</td><td>The design started from a PL103665 (3000 mAh), nominally 10 mm thick: measure yours and set <code>bat_t</code> before printing the body (enclosure README, "Thickness"). Sold with a PH-2.0 plug that does <b>not</b> fit the board: re-terminate it (<a href="#power">section 5</a>).</td></tr>
 <tr><td>Charging port</td><td>IP67 USB-C panel jack, female panel to male FPC (0.1 m), D-hole 15.8 mm / 15 mm flat, tethered dust cap</td><td>1</td><td>Measure its nut and rear body before printing (enclosure README, "Measure before you print"). Whether it carries the USB data lines decides if you can flash through it <span class="confirm">CONFIRM</span>.</td></tr>
 <tr><td>USB-C cable</td><td>Data-capable USB-C cable</td><td>1</td><td>For flashing and charging.</td></tr>
 </table></div>
@@ -129,7 +129,7 @@
 <div class="tablewrap"><table>
 <tr><th>Item</th><th>Qty</th><th>Notes</th></tr>
 <tr><td>Printed parts: <code>body.stl</code>, <code>lid.stl</code>, <code>usb_clamp.stl</code>, <code>mount_adapter.stl</code>, <code>amps_base.stl</code> (PETG HF, light colour); <code>button_boot_TPU.stl</code> (TPU 95A); <code>button_plunger.stl</code> (PETG HF); <code>pane_template.stl</code>; <code>visor.stl</code> x2 optional</td><td>1 each</td><td>In <code>hardware/enclosure/stl/</code>, each already in its print orientation (no supports). Use <code>body_no_jack.stl</code> only if the jack has not arrived.</td></tr>
-<tr><td>Polycarbonate sheet 3 mm, UV-stabilised or hard-coated</td><td>45 x 85 mm</td><td>Cut with the template, corners R2. A 2 mm sheet also needs the printed <code>pane_spacer.stl</code> (PETG HF).</td></tr>
+<tr><td>Polycarbonate sheet 2 mm, UV-stabilised or hard-coated</td><td>45 x 85 mm</td><td>Cut with the template, corners R2.</td></tr>
 <tr><td>Matte anti-glare screen-protector film</td><td>a few 34 x 72 mm</td><td>Tear-off layer.</td></tr>
 <tr><td>Adhesive ePTFE vent, IP67+, OD up to 12 mm, for a 3 mm hole</td><td>1</td><td></td></tr>
 <tr><td>Silica-gel sachet, up to 15 x 21 x 6 mm</td><td>1 + spares</td><td>Replace at every service.</td></tr>
@@ -460,11 +460,11 @@
   <li><b>Inserts.</b> Iron at about 220 °C (PETG): press 6 M3 inserts into the body rim and 4 into the bosses under the floor. Square and flush.</li>
   <li><b>USB-C jack.</b> From outside through the D-hole, its flat at the top, sealing washer or O-ring on the outer face, dust-cap tether ring under the flange, nut tightened inside the counterbore. Route the <span style="color:var(--org)">FPC lead</span> along the end wall to the board end.</li>
   <li><b>Vent.</b> Clean the outside of the bottom long wall around the 3 mm hole with isopropyl alcohol. Centre the vent over the hole and press 10 s.</li>
-  <li><b>Pane.</b> Cut the polycarbonate with the template. Foam tape around the window on the lip inside the lid's pocket, outside the window; press the pane in from inside. Optional silicone bead around its edge. With a 2 mm sheet, lay <code>pane_spacer</code> on the pane's inner face, fixed with a few dots of neutral-cure silicone; without it the board is loose.</li>
+  <li><b>Pane.</b> Cut the polycarbonate with the template. Foam tape around the window on the lip inside the lid's pocket, outside the window; press the pane in from inside. Optional silicone bead around its edge.</li>
   <li><b>Anti-glare film.</b> 33 x 71 mm, rounded corners, on the pane's outer face through the window.</li>
   <li><b>Gasket.</b> 3 mm EPDM strip into the lid groove, not stretched, glued in. Butt-join the ends with CA on a long side.</li>
   <li><b>Button.</b> Before the board: plunger rod through the keyed hole from inside, pointed side up (it only fits ramp-up). TPU boot in the outside counterbore with a ring of silicone under its flange, its nub glued to the rod's end with a drop of gel CA: the boot pulls the plunger back.</li>
-  <li><b>Hold-up</b> <span class="opt">OPTIONAL</span>. Lay C1 (1.5 F) on its side in the hold-up bay (USB-end corner, button side), leads toward the board, and the perfboard flat on top of it; fix each with a strip of foam tape. See <a href="#holdup">section 6</a>.</li>
+  <li><b>Hold-up</b> <span class="opt">OPTIONAL</span>. Lay C1 (1.5 F) on its side in the hold-up bay (USB-end corner, button side), leads toward the board, and the perfboard flat on top of it, pushed against the end wall; fix each with a strip of foam tape. See <a href="#holdup">section 6</a>.</li>
   <li><b>Battery.</b> <span style="color:var(--red)">Polarity checked</span> (section 5). Foam-tape the cell to the floor between the fences, against the FPC-end pillars, lead toward the USB end. Press the twisted lead into the floor clip with a 10–15 mm slack loop.</li>
   <li><b>Board.</b> EPDM pad on each pillar top. Plug the <span style="color:var(--red)">battery lead</span> into JP1 and the <span style="color:var(--org)">jack's FPC plug</span> into the board's USB-C socket. Lower the board face up; the chamfered pegs lead into the four mounting slots. Hold the board down at the USB end and check that pressing the boot clicks the user button and that it releases. Lock the battery plug with hot glue or silicone. Hold the display ribbon down with hot glue or Kapton.<br><b>Now flash and test (sections 10 and 11).</b></li>
   <li><b>USB-end clamp.</b> Lay <code>usb_clamp</code> across the board's USB end, flat face up: the two peg tips in its slots, its end finger over the board's end at the antenna corner. The closed pane presses it onto the board's corners.</li>

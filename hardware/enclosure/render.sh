@@ -30,7 +30,6 @@ stl button_boot_TPU button_boot
 stl button_plunger button_plunger
 stl visor visor
 stl pane_template pane_template
-stl pane_spacer pane_spacer
 "$oscad" -q -D 'part="pane_template_2d"' -o "$dir/stl/pane_template.svg" "$scad"
 
 png assembly assembly 0,0,0,65,0,210,0 -D explode=25
@@ -47,7 +46,7 @@ png button_wedge button_view 69,9,16,90,0,90,88 --projection=o # section: at res
 png pane_template pane_template 0,0,0,0,0,0,0
 png usb_clamp usb_clamp_view 0,0,0,50,0,320,0
 # every exported part as it sits on the build plate, print face down
-for p in body lid usb_clamp pane_spacer mount_adapter amps_base button_boot button_plunger visor; do
+for p in body lid usb_clamp mount_adapter amps_base button_boot button_plunger visor; do
   png "print_$p" "$p" 0,0,0,60,0,35,0
 done
 # Rev B board (hardware/rev-b): the parts that differ, into stl/revb, and two previews
