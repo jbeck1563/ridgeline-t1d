@@ -87,6 +87,15 @@ for variant in e290 revb; do
     check "hold-up bay vs body"       'intersection() { body(); holdup_bay(); }'
     check "hold-up bay vs board"      'intersection() { holdup_bay(); board_envelope(); }'
     check "hold-up bay vs USB jack"   'intersection() { holdup_bay(); usb_jack(); }'
+    # a sheet_t pane with the spacer must stack up exactly like the pane_t pane
+    check "pane spacer vs lid"        'intersection() { translate([0, 0, body_h]) lid(); place_pane_spacer(); }'
+    check "pane spacer vs board"      'intersection() { place_pane_spacer(); board_envelope(); }'
+    check "pane spacer vs body"       'intersection() { body(); place_pane_spacer(); }'
+    check "pane spacer vs thin pane"  'intersection() { translate([0, 0, -0.01]) place_pane_spacer(); pane(sheet_t); }'
+    check "pane spacer vs clamp"      'intersection() { translate([0, 0, 0.01]) place_pane_spacer(); usb_clamp(); }'
+    check "pane spacer, off-centre by its play, vs window" 'intersection() { translate([tol - 0.01, tol - 0.01, 0]) place_pane_spacer(); linear_extrude(100) window2d(); }'
+    touches "pane spacer reaches the thin pane" 'intersection() { translate([0, 0, 0.02]) place_pane_spacer(); pane(sheet_t); }'
+    touches "pane spacer reaches the clamp"     'intersection() { translate([0, 0, -0.02]) place_pane_spacer(); usb_clamp(); }'
     # and it must touch: lowered 0.02 it meets the board, raised 0.02 it meets the pane
     for t in 'translate([0, 0, -0.02]) usb_clamp(); board_envelope();' 'translate([0, 0, 0.02]) usb_clamp(); pane();'; do
       if empty "$(run "intersection() { $t }")"; then echo "FAIL  $variant  USB-end clamp does not reach: $t"; fail=1

@@ -129,7 +129,7 @@
 <div class="tablewrap"><table>
 <tr><th>Item</th><th>Qty</th><th>Notes</th></tr>
 <tr><td>Printed parts: <code>body.stl</code>, <code>lid.stl</code>, <code>usb_clamp.stl</code>, <code>mount_adapter.stl</code>, <code>amps_base.stl</code> (PETG HF, light colour); <code>button_boot_TPU.stl</code> (TPU 95A); <code>button_plunger.stl</code> (PETG HF); <code>pane_template.stl</code>; <code>visor.stl</code> x2 optional</td><td>1 each</td><td>In <code>hardware/enclosure/stl/</code>, each already in its print orientation (no supports). Use <code>body_no_jack.stl</code> only if the jack has not arrived.</td></tr>
-<tr><td>Polycarbonate sheet 3 mm, UV-stabilised or hard-coated</td><td>45 x 85 mm</td><td>Cut with the template, corners R2.</td></tr>
+<tr><td>Polycarbonate sheet 3 mm, UV-stabilised or hard-coated</td><td>45 x 85 mm</td><td>Cut with the template, corners R2. A 2 mm sheet also needs the printed <code>pane_spacer.stl</code> (PETG HF).</td></tr>
 <tr><td>Matte anti-glare screen-protector film</td><td>a few 34 x 72 mm</td><td>Tear-off layer.</td></tr>
 <tr><td>Adhesive ePTFE vent, IP67+, OD up to 12 mm, for a 3 mm hole</td><td>1</td><td></td></tr>
 <tr><td>Silica-gel sachet, up to 15 x 21 x 6 mm</td><td>1 + spares</td><td>Replace at every service.</td></tr>
@@ -460,7 +460,7 @@
   <li><b>Inserts.</b> Iron at about 220 °C (PETG): press 6 M3 inserts into the body rim and 4 into the bosses under the floor. Square and flush.</li>
   <li><b>USB-C jack.</b> From outside through the D-hole, its flat at the top, sealing washer or O-ring on the outer face, dust-cap tether ring under the flange, nut tightened inside the counterbore. Route the <span style="color:var(--org)">FPC lead</span> along the end wall to the board end.</li>
   <li><b>Vent.</b> Clean the outside of the bottom long wall around the 3 mm hole with isopropyl alcohol. Centre the vent over the hole and press 10 s.</li>
-  <li><b>Pane.</b> Cut the polycarbonate with the template. Foam tape around the window on the lip inside the lid's pocket, outside the window; press the pane in from inside. Optional silicone bead around its edge.</li>
+  <li><b>Pane.</b> Cut the polycarbonate with the template. Foam tape around the window on the lip inside the lid's pocket, outside the window; press the pane in from inside. Optional silicone bead around its edge. With a 2 mm sheet, lay <code>pane_spacer</code> on the pane's inner face, fixed with a few dots of neutral-cure silicone; without it the board is loose.</li>
   <li><b>Anti-glare film.</b> 33 x 71 mm, rounded corners, on the pane's outer face through the window.</li>
   <li><b>Gasket.</b> 3 mm EPDM strip into the lid groove, not stretched, glued in. Butt-join the ends with CA on a long side.</li>
   <li><b>Button.</b> Before the board: plunger rod through the keyed hole from inside, pointed side up (it only fits ramp-up). TPU boot in the outside counterbore with a ring of silicone under its flange, its nub glued to the rod's end with a drop of gel CA: the boot pulls the plunger back.</li>

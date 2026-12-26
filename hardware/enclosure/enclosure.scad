@@ -1,7 +1,7 @@
 // Dirt bike glucose reader enclosure for the Heltec Vision Master E290 (HT-VME290), or, with
 // board = "revb", for the custom Rev B board (hardware/rev-b).
 // Units: mm. Render one part with:  openscad -D 'part="body"' -o body.stl enclosure.scad
-// Parts: body, lid, usb_clamp (E290 only), mount_adapter, amps_base, button_boot (TPU), button_plunger,
+// Parts: body, lid, usb_clamp and pane_spacer (E290 only), mount_adapter, amps_base, button_boot (TPU), button_plunger,
 //        visor, pane_template, pane_template_2d, assembly. Each part is exported in its print orientation:
 //        the face that goes on the bed is at z = 0 (see the README, Print settings).
 //
@@ -15,7 +15,7 @@
 // in the photos (battery socket elsewhere). Check your board before printing (README, Measure before you print).
 
 /* [Part] */
-part = "assembly"; // [assembly, body, lid, usb_clamp, mount_adapter, amps_base, button_boot, button_plunger, visor, pane_template, pane_template_2d]
+part = "assembly"; // [assembly, body, lid, usb_clamp, pane_spacer, mount_adapter, amps_base, button_boot, button_plunger, visor, pane_template, pane_template_2d]
 explode = 0;       // assembly only: gap between parts
 tilt = 15;         // assembly only: display tilt toward the rider, degrees
 
@@ -118,6 +118,10 @@ face_proud = 0.05;      // the flat faces at the jack and the boot stand this fa
 lid_lip = 1.1;          // window frame on the outer face; the pane seats against it from inside
 pane_gap = 1.8;         // pane to EPD glass
 pane_w = 45; pane_l = revb ? 83 : 85; pane_t = 3.0; pane_r = 2.0; // UV-stabilised polycarbonate
+// The lid pocket and the clamp are made for a pane of pane_t. For a thinner sheet keep pane_t, set sheet_t to the
+// sheet's measured thickness and fit pane_spacer between the pane and the clamp. Not used with a pane_t sheet.
+sheet_t = 2.0;
+spacer_t = pane_t - sheet_t;
 tape_t = 0.8;           // acrylic foam tape pane-to-lip
 win_w = 34; win_l = 72; win_r = 1.0; // 5.5 mm tape border on the pane; keeps ~24 deg off-axis view with the 3 mm pane
 pocket_d = pane_t + tape_t;              // pane + tape under the lip
@@ -649,6 +653,21 @@ module pane_template() {
     }
 }
 
+// ---------------- pane spacer (E290, for a sheet thinner than pane_t) ----------------
+// The template's frame, spacer_t thick. It lies on the pane's inner face, so the pane keeps its one tape seal on the
+// lip, and fills the gap to the USB-end clamp. The opening is tol larger all round: off-centre in the pocket by its
+// play, it still stays out of the window. Rev B needs none: its lid clamps the board without the pane.
+module pane_spacer() {
+    if (!revb) {
+        assert(spacer_t > 0, "a pane_t sheet needs no spacer");
+        linear_extrude(spacer_t) difference() {
+            pane2d();
+            translate([(pane_l - win_l) / 2, (pane_w - win_w) / 2]) rrect(-tol, -tol, win_l + tol, win_w + tol, win_r);
+        }
+    }
+}
+module place_pane_spacer() { translate([aa_cx - pane_l / 2, aa_cy - pane_w / 2, body_h + recess_d]) pane_spacer(); }
+
 // ---------------- visor (optional clip-on sun shade) ----------------
 // 2D profile across the top (antenna-side) long edge: u = board y, v = board z. A C-clip whose upper
 // jaw sits on the lid's outer face and whose lower jaw hooks the 45 degree rim chamfer, plus a blade
@@ -732,8 +751,8 @@ module board_envelope(user_button = true) {
     }
     color("SlateGray") translate([bat_x0, aa_cy - bat_w / 2, z_bat]) cube([bat_l, bat_w, bat_t]);
 }
-module pane() {
-    translate([aa_cx - pane_l / 2, aa_cy - pane_w / 2, body_h + recess_d]) linear_extrude(pane_t) rrect(0, 0, pane_l, pane_w, pane_r);
+module pane(t = pane_t) { // held by its outer face, on the tape
+    translate([aa_cx - pane_l / 2, aa_cy - pane_w / 2, body_h + recess_d + pane_t - t]) linear_extrude(t) rrect(0, 0, pane_l, pane_w, pane_r);
 }
 // screws, all M3 x 14 (shank 3.0, socket head 5.5 x 3): lid screws from the top, adapter screws from below
 module lid_screws() {
@@ -772,6 +791,7 @@ module cut() { intersection() { translate([btn_x[btn_i] - 10, btn_face - 5, body
 if (part == "body") body();
 else if (part == "lid") rotate([180, 0, 0]) translate([0, 0, -lid_t]) lid(); // outer face on the bed
 else if (part == "usb_clamp") rotate([180, 0, 0]) translate([0, 0, -z_pcb_front - recess_d]) usb_clamp(); // pane face on the bed
+else if (part == "pane_spacer") pane_spacer();
 else if (part == "mount_adapter") rotate([180, 0, 0]) mount_adapter();
 else if (part == "amps_base") amps_base();
 else if (part == "button_boot") button_boot();
