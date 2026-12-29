@@ -128,17 +128,16 @@
 <h3>Case and mounting (from <code>hardware/enclosure/README.md</code>)</h3>
 <div class="tablewrap"><table>
 <tr><th>Item</th><th>Qty</th><th>Notes</th></tr>
-<tr><td>Printed parts: <code>body.stl</code>, <code>lid.stl</code>, <code>usb_clamp.stl</code>, <code>mount_adapter.stl</code>, <code>amps_base.stl</code> (PETG HF, light colour); <code>button_boot_TPU.stl</code> (TPU 95A); <code>button_plunger.stl</code> (PETG HF); <code>pane_template.stl</code>; <code>visor.stl</code> x2 optional</td><td>1 each</td><td>In <code>hardware/enclosure/stl/</code>, each already in its print orientation (no supports). Use <code>body_no_jack.stl</code> only if the jack has not arrived.</td></tr>
+<tr><td>Printed parts: <code>body.stl</code>, <code>lid.stl</code>, <code>usb_clamp.stl</code>, <code>amps_mount.stl</code> (or <code>amps_mount_rot90.stl</code>, to suit the perch) (PETG HF, light colour); <code>button_boot_TPU.stl</code> (TPU 95A); <code>button_plunger.stl</code> (PETG HF); <code>pane_template.stl</code>; <code>visor.stl</code> x2 optional</td><td>1 each</td><td>In <code>hardware/enclosure/stl/</code>, each already in its print orientation (no supports). Use <code>body_no_jack.stl</code> only if the jack has not arrived.</td></tr>
 <tr><td>Polycarbonate sheet 2 mm, UV-stabilised or hard-coated</td><td>45 x 85 mm</td><td>Cut with the template, corners R2.</td></tr>
 <tr><td>Matte anti-glare screen-protector film</td><td>a few 34 x 72 mm</td><td>Tear-off layer.</td></tr>
 <tr><td>Adhesive ePTFE vent, IP67+, OD up to 12 mm, for a 3 mm hole</td><td>1</td><td></td></tr>
 <tr><td>Silica-gel sachet, up to 15 x 21 x 6 mm</td><td>1 + spares</td><td>Replace at every service.</td></tr>
 <tr><td>Acrylic foam tape 0.8 mm (VHB type)</td><td>~300 mm</td><td>Pane and battery.</td></tr>
 <tr><td>Closed-cell EPDM sponge strip 30 x 3 mm</td><td>~340 mm</td><td>Gasket and board pads.</td></tr>
-<tr><td>M3 brass heat-set inserts, 4.0 mm hole x 5.7 mm</td><td>10</td><td>6 lid, 4 mount adapter.</td></tr>
-<tr><td>M3 x 14 socket head screws, stainless</td><td>10</td><td>6 lid, 4 mount adapter: the only screw size in the case.</td></tr>
-<tr><td>M5 x 25 bolt, M5 nyloc nut, 1 washer</td><td>1 set</td><td>Tilt pivot.</td></tr>
-<tr><td>AMPS screws to the perch, M5 or #8-32, with washers</td><td>4</td><td>Thread unconfirmed on the perch <span class="confirm">CONFIRM</span>.</td></tr>
+<tr><td>M3 brass heat-set inserts, 4.0 mm hole x 5.7 mm</td><td>10</td><td>6 lid, 4 AMPS mount.</td></tr>
+<tr><td>M3 x 14 socket head screws, stainless</td><td>10</td><td>6 lid, 4 AMPS mount: the only screw size in the case.</td></tr>
+<tr><td>AMPS screws to the perch, button head, M5 (x 16) or #8-32, with washers</td><td>4</td><td>Thread unconfirmed on the perch <span class="confirm">CONFIRM</span>.</td></tr>
 <tr><td>Rubber grommets for a 3/8 in hole, 1/16 in groove, ~14 mm flange, metal sleeve</td><td>4</td><td></td></tr>
 <tr><td>Lanyard: 1.5–2 mm stainless cable with crimp loops, or 3 mm cord, ~250 mm</td><td>1</td><td></td></tr>
 <tr><td>Hot glue or neutral-cure silicone; low-strength (purple) threadlocker; heat-shrink</td><td></td><td></td></tr>
@@ -161,7 +160,7 @@
   <li>Calipers: measure the board and jack before printing.</li>
   <li>Wire cutters and strippers, heat-shrink and a heat source, hot glue gun.</li>
   <li>Knife and straight edge or fine saw for the polycarbonate pane; isopropyl alcohol.</li>
-  <li>2.5 mm hex key for M3 socket heads <span class="confirm">CONFIRM</span>; M5 spanner for the pivot nut.</li>
+  <li>2.5 mm hex key for M3 socket heads <span class="confirm">CONFIRM</span>; hex key for the AMPS button-head screws (3 mm for M5).</li>
   <li>Computer with Python and PlatformIO (<a href="#flash">section 10</a>), and a data USB-C cable.</li>
   <li>For the hold-up bench test: bench supply set to 3.5 V, a freezer, a hair dryer (optional).</li>
   <li>OpenSCAD 2021.01 or later, only if you change the case parameters.</li>
@@ -470,8 +469,8 @@
   <li><b>USB-end clamp.</b> Lay <code>usb_clamp</code> across the board's USB end, flat face up: the two peg tips in its slots, its end finger over the board's end at the antenna corner. The closed pane presses it onto the board's corners.</li>
   <li><b>Desiccant.</b> Sachet into the pocket in the USB-end corner on the antenna side.</li>
   <li><b>Lid.</b> <code>USB END</code> mark at the jack end. Six M3 x 14 screws, a small drop of purple threadlocker on the tips only (keep it off the plastic and pane). Tighten in a cross pattern until the lid lands on the rim. Do not overtighten.</li>
-  <li><b>Mount.</b> Adapter under the body with four M3 x 14 (heads on the adapter's underside). Grommets into the AMPS base, base to the perch. Nyloc nut into the base's hex trap, adapter tongue between the ears, M5 x 25 bolt with a washer under its head; set the tilt (stepless friction joint) and tighten until it holds over bumps. Paint-mark the nut and the ear.</li>
-  <li><b>Lanyard</b> through the adapter lug and round the handlebar, with slack for the tilt.</li>
+  <li><b>Mount.</b> Check which way round the perch's 30 x 38 mm holes sit <span class="confirm">CONFIRM</span> (enclosure README, "AMPS mount"). Grommets into the AMPS mount, plate onto the perch, pockets up, lanyard tab at the ribbon end, four button-head screws with washers. Then the case on the plate, four M3 x 14 from below. The angle is fixed: the display follows the perch.</li>
+  <li><b>Lanyard</b> through the hole in the plate's tab and round the handlebar.</li>
   <li><b>Visor</b> <span class="opt">OPTIONAL</span>. Clip segments onto the top long edge between screw lobes.</li>
 </ol>
 </section>
