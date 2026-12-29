@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Interference test: every pair below must not overlap (OpenSCAD reports an empty object).
-# Both board variants (E290 and Rev B), and the tilt joint over its range. Then a print test: every exported
+# Both board variants (E290 and Rev B). Then a print test: every exported
 # STL of both variants (stl/ and stl/revb/), as exported, must print without support (overhang.py).
 # Usage: hardware/enclosure/check.sh   (OPENSCAD=/path/to/openscad to override)
 set -euo pipefail
@@ -33,7 +33,7 @@ for variant in e290 revb; do
   check "plunger vs board"          'intersection() { place_plunger(); board_envelope(); }'
   check "plunger vs lid"            'intersection() { translate([0, 0, body_h]) lid(); place_plunger(); }'
   check "boot vs body"              'intersection() { body(); place_boot(); }'
-  check "adapter vs body"           'intersection() { body(); translate([0, 0, -0.01]) mount_adapter(); } // faces touch at z = 0'
+  check "AMPS mount vs body"        'intersection() { body(); translate([0, 0, -0.01]) amps_mount(); } // faces touch at z = 0'
   check "USB jack + plug vs body"   'intersection() { body(); usb_jack(); }'
   check "USB jack + plug vs board"  'intersection() { usb_jack(); board_envelope(); }'
   check "USB jack + plug vs lid"    'intersection() { translate([0, 0, body_h]) lid(); usb_jack(); }'
@@ -49,10 +49,15 @@ for variant in e290 revb; do
   check "pane vs board"             'intersection() { pane(); board_envelope(); }'
   check "lid screws vs body"        'intersection() { body(); lid_screws(); } // the tips must not bottom out'
   check "lid screws vs lid"         'intersection() { translate([0, 0, body_h]) lid(); lid_screws(); }'
-  check "adapter screws vs body"    'intersection() { body(); adapter_screws(); }'
-  check "adapter screws vs adapter" 'intersection() { mount_adapter(); translate([0, 0, -0.01]) adapter_screws(); } // heads sit on the plate'
-  for t in -30 0 15 30 45 55; do # at 60 degrees the body meets the base plate
-    check "AMPS base vs case at tilt $t" "intersection() { place_amps_base(); tilted($t) { body(); mount_adapter(); adapter_screws(); } }"
+  check "mount screws vs body"      'intersection() { body(); mount_screws(); } // the tips must not bottom out'
+  touches "mount screws reach 5 mm into the inserts" 'intersection() { translate([-10, -10, 4.9]) cube(200); mount_screws(); }'
+  check "lanyard cord vs case"      'intersection() { union() { body(); translate([0, 0, body_h]) lid(); amps_mount(); } lanyard(); }'
+  for v in "" "amps_rot = 90;" "grommets = false;" 'grommets = false; amps_screw = "8-32";'; do
+    d=5; [[ $v == *8-32* ]] && d=4.17
+    check "mount screws vs AMPS mount (${v:-default})" "$v intersection() { amps_mount(); translate([0, 0, -0.01]) mount_screws(); } // heads sit on the plate"
+    check "AMPS screws vs AMPS mount (${v:-default})"  "$v intersection() { amps_mount(); amps_screws(0.01, $d); }"
+    check "AMPS screws vs case, grommets squashed (${v:-default})" "$v intersection() { body(); amps_screws(grommets ? grommet_squash : 0, $d); }"
+    check "AMPS screws vs mount screws (${v:-default})" "$v intersection() { mount_screws(); amps_screws(0, $d); }"
   done
   if [ "$variant" = e290 ]; then # Rev B has no USB-end pads (the lid clamps its corners) and no hold-up bay (C1 is on the board)
     check "USB-end clamp vs body"     'intersection() { body(); usb_clamp(); }'
