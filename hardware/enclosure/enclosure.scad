@@ -1,7 +1,7 @@
 // Dirt bike glucose reader enclosure for the Heltec Vision Master E290 (HT-VME290), or, with
 // board = "revb", for the custom Rev B board (hardware/rev-b).
 // Units: mm. Render one part with:  openscad -D 'part="body"' -o body.stl enclosure.scad
-// Parts: body, lid, usb_clamp (E290 only), amps_mount, mount_bar, button_boot (TPU), button_plunger,
+// Parts: body, lid, usb_clamp (E290 only), amps_mount, button_boot (TPU), button_plunger,
 //        visor, pane_template, pane_template_2d, assembly. Each part is exported in its print orientation:
 //        the face that goes on the bed is at z = 0 (see the README, Print settings).
 //
@@ -15,7 +15,7 @@
 // in the photos (battery socket elsewhere). Check your board before printing (README, Measure before you print).
 
 /* [Part] */
-part = "assembly"; // [assembly, body, lid, usb_clamp, amps_mount, mount_bar, button_boot, button_plunger, visor, pane_template, pane_template_2d]
+part = "assembly"; // [assembly, body, lid, usb_clamp, amps_mount, button_boot, button_plunger, visor, pane_template, pane_template_2d]
 explode = 0;       // assembly only: gap between parts
 
 /* [Board variant] */
@@ -83,7 +83,7 @@ hdr_x0 = 4.1; hdr_l = 51.36;
 // is nominally 10 mm thick.) Each mm here is a mm of case. Rev B: PL103665, 3000 mAh.
 bat_t = revb ? 10 : 6;
 bat_w = 36; bat_l = 68;
-bat_x0 = 4.0;           // stops against the FPC-end pillars and bosses
+bat_x0 = 4.0;           // stops against the FPC-end pillars
 bat_tape_t = 0.8;       // acrylic foam tape under the battery
 // header tips (Rev B: J2) to battery top. Rev B is raised to 3.6 so the end wall is tall enough for the
 // IP67 jack's 20 mm nut: the jack, not the board, sets the Rev B case height.
@@ -145,7 +145,7 @@ ins_l = 5.7;
 m3_clear = 3.4;
 screw_e = g_in + groove_w + 1.2 + ins_d / 2; // screw centre outside the interior line
 lobe_r = ins_d / 2 + 2.4;
-screw_l = 14;           // M3 x 14: the lid, and the AMPS mount at the ribbon end
+screw_l = 14;           // M3 x 14
 screw_tip = 3.0;        // clearance hole past the insert for the screw tip
 antenna_keepout = 15;   // no brass within this distance of the antenna zone
 mid_screw_x = 38;       // Rev B only: clear of the antenna (top row) and the button boot (bottom row)
@@ -161,9 +161,11 @@ usb_plug_l = 10; usb_plug_w = 11; usb_plug_h = 4.5; // jack's FPC USB-C plug in 
 
 /* [Vent, desiccant and hold-up bay] */
 vent = true;            // hole for an adhesive ePTFE vent on the outside of the bottom (rider-side) long wall
-vent_x = revb ? 20 : 30; vent_z = revb ? 9 : 7.5; vent_hole = 3.0;
+vent_x = revb ? 75 : 36; vent_z = revb ? 9 : 7.5; vent_hole = 3.0;
 vent_pad_d = 12;        // flat needed around the hole for the vent's adhesive ring, UNCONFIRMED (check your vent)
 rib_t = 1.0; rib_h = 8; // floor ribs closing the desiccant pocket and the hold-up bay
+cap_y1 = 6.0;           // rib on the button side, face toward the wall: C1 fits between them (Rev B: the desiccant)
+desic_y0 = 30.6;        // rib on the antenna side (E290), face toward the board: clear of the jack nut
 // G9 hold-up (hardware/holdup): C1 lies on its side along the bottom long wall, the two cells one above
 // the other, leads toward the board, bent up into the perfboard, which lies on top of C1.
 // C1 = Eaton PHV-5R4V155-R (1.5 F), maximum body size from the Eaton PHV data sheet (Technical Data 4403, Sept 2024).
@@ -196,13 +198,10 @@ boot_flange_d = 12; boot_flange_t = 1.2;
 boot_dome_d = 10; boot_dome_h = 4.2; boot_wall = 0.9; // the height also sets the nub, which must enter the rod hole
 
 /* [AMPS mount: fixed plate between the case and the XCGear dashboard mounting plate, XCDBP] */
+// Everything is screwed from above: the mount to the XCDBP first, then the case's four feet to the mount.
 // The XCDBP is an aluminium plate with threaded AMPS holes: portrait M5 x 0.8 and landscape M4 x 0.7 are used here.
-mount_t = 9;            // plate thickness: holds the AMPS screw heads under the floor, and still leaves M3 x 14 5 mm in the insert
-// inserts in floor bosses (board frame); y leaves the hold-up bay c1_t wide, x keeps the FPC-end bosses off the battery
-mount_ins = [[-0.3, 10.2], [-0.3, 26.4], [92, 10.2], [92, 26.4]];
-boss_d = 7.6;           // 1.8 mm of plastic round the 4.0 mm insert hole
-boss_top = 10.7;        // boss height above the case underside: 9.5 mm blind hole and a 1.2 mm roof
-m3_head_d = 5.5;        // socket head; heads under the mount stay outside the XCDBP
+mount_t = 9;            // plate thickness: holds the AMPS screw heads under the floor, and the M4 inserts
+m3_head_d = 5.5;        // socket head
 amps_pattern = "portrait_M5"; // [portrait_M5, landscape_M4] XCDBP holes: 30 along the case x 38 across it, or 38 x 30
 grommets = true;        // rubber grommet holes (bottom flange isolates the mount from the XCDBP)
 grommet_hole = 9.5;     // 3/8 in panel hole
@@ -215,17 +214,23 @@ amps_m4 = amps_pattern == "landscape_M4";
 amps_d = amps_m4 ? 4 : 5;
 amps_wash_d = amps_m4 ? 9 : 10; amps_wash_t = amps_m4 ? 0.8 : 1.0; // washer (ISO 7089)
 amps_head_h = amps_m4 ? 2.2 : 2.75; // BUTTON head (ISO 7380). A socket cap head does not fit
-lug_hole = 4.0;         // lanyard hole in the tab past the case's FPC end
+lug_hole = 4.0;         // lanyard hole in the tab on the case's FPC end
 lug_wall = 4;           // plastic round it
-xcdbp_half = 51;        // XCDBP reach from the pattern's centre along the case, ESTIMATED from the product photo (about 50)
-// The XCDBP covers the two USB-end case screws, so a bar carries them: it is screwed to the case first, lies in a
-// step in the mount, and is screwed to the mount from below, past the XCDBP's end.
-bar_t = 6;              // holds an insert; the mount is mount_t - bar_t thick under it
-bar_seat = 2.8;         // plastic under the recessed heads of the bar's case screws
-bar_screw_l = 8;        // M3 x 8: two into the case, two up into the bar
-bar_out = 57;           // the bar's outer screws, from the pattern's centre
-bar_dy = 12;            // the same, from the centreline
-bar_rail = 7;           // rail of full mount thickness on each side of the bar
+// XCDBP outline and thickness, for the previews only: no printed part depends on them. ESTIMATED: the outline scaled
+// off the product photo from the M5 holes, the thickness from XCGear's listed weight (136 g).
+xcdbp_l = 101; xcdbp_w = 62; xcdbp_t = 9;
+
+/* [Case feet: four M4 screws from above into the AMPS mount] */
+foot_x = 40;            // screws, along the case from its middle: between the lid screw columns
+foot_out = 9.6;         // screws, outside the interior line: a screw and its driver go straight down past the lid
+foot_t = 5;             // thickness of the feet and of the lanyard tab, from the floor up
+foot_r = 5;
+foot_w = 18;            // width where the foot meets the wall
+foot_screw_l = 12;      // M4 x 12 socket head (ISO 4762), with a washer (ISO 7089)
+foot_wash_d = 9; foot_wash_t = 0.8;
+foot_head_d = 7; foot_head_h = 4;
+foot_ins_d = 5.6;       // insert hole (M4 x 8.1 insert, or a shorter one)
+driver_d = 7.4;         // straight space kept free above each screw
 
 /* [Visor: optional clip-on sun shade, two segments] */
 visor_t = 2.0; visor_h = 22; visor_ang = 20; // blade thickness, length, lean over the window from the lid normal
@@ -268,12 +273,11 @@ shelf_y1 = aa_cy - bat_w / 2 - bat_clear;       // the guide shelf under the rod
 mid_x = (in_x0 + in_x1) / 2;
 scr_x = [in_x0 + 6, revb ? mid_screw_x : mid_x, in_x1 - 6];
 screws = [for (x = scr_x) for (y = [in_y0 - screw_e, in_y1 + screw_e]) [x, y]];
+foot_pts = [for (x = [mid_x - foot_x, mid_x + foot_x]) for (s = [-1, 1]) [x, aa_cy + s * (in_w / 2 + foot_out)]];
 mount_c = [mid_x, aa_cy];                       // the AMPS pattern is centred under the case
 amps_clear = amps_d + 0.5;
 // USB-end corners beside the jack: hold-up bay on the button side, desiccant pocket on the antenna side
 end_x0 = brd_l + (revb ? tol + fence_t + 0.3 : 0.4); // past the board and its USB-end pillars (Rev B: corner fences)
-cap_y1 = mount_ins[2][1] - boss_d / 2 - 0.4;   // stops short of the mount boss
-desic_y0 = mount_ins[3][1] + boss_d / 2 + 0.4;
 jack_in = in_x1 + rim_w + face_proud - jack_wall; // inner face of the wall at the jack (nut seats here)
 visor_len = scr_x[1] - scr_x[0] - 2 * lobe_r - 1; // fits between two screw lobes
 amps_panel = grommets ? grommet_panel : amps_seat; // plastic the AMPS screws clamp
@@ -281,11 +285,6 @@ amps_pocket_d = grommets ? grommet_flange_d + 1 : amps_wash_d + 2;
 amps_top = (grommets ? (grommet_l + grommet_panel) / 2 : amps_seat) + amps_wash_t + amps_head_h; // head top above the plate underside
 amps_pts = [for (sx = [-1, 1]) for (sy = [-1, 1])
             mount_c + (amps_m4 ? [sx * 38, sy * 30] : [sx * 30, sy * 38]) / 2];
-ribbon_ins = [for (p = mount_ins) if (p[0] < mid_x) p]; // screwed through the mount
-usb_ins = [for (p = mount_ins) if (p[0] > mid_x) p];    // screwed through the bar
-bar_pts = [for (s = [-1, 1]) [mid_x + bar_out, aa_cy + s * bar_dy]]; // bar to mount
-bar_x0 = usb_ins[0][0] - 4.75; bar_x1 = mid_x + bar_out + 4.5;
-bar_hy = bar_dy + 4.5;                          // half width
 lug_x = in_x0 - rim_w - face_proud - 0.7 - lug_hole / 2; // the cord passes the rim with 0.7 mm to spare
 perf_x0 = aa_cx + pocket_l / 2 + 0.1;            // the perfboard stands higher than the pane's inner face: keep it past the pane
 desic_h = z_pcb_front - floor_t - 1;            // under the USB-end clamp's finger
@@ -316,16 +315,14 @@ else {
 }
 assert(btn_stroke <= boot_dome_h - boot_flange_t, "full stroke is past flush with the wall");
 echo(str("body ", in_l + 2 * rim_w, " x ", in_w + 2 * rim_w, " x ", body_h, " mm, lid ", lid_t, " mm, overall ", body_h + lid_t, " mm thick"));
-assert(screw_l - mount_t >= 0.75 * ins_l && screw_l - mount_t + 0.5 <= boss_top - 1.2, "mount screw does not suit the plate and the insert");
 assert(amps_top + (grommets ? grommet_squash : 0) <= mount_t, "AMPS screw heads reach the case: raise mount_t");
-assert(min([for (p = concat(ribbon_ins, bar_pts)) abs(p[0] - mount_c[0])]) - m3_head_d / 2 >= xcdbp_half + 2, "mount screw heads are over the XCDBP");
-assert(bar_screw_l - bar_seat >= 0.75 * ins_l && bar_screw_l - bar_seat + 0.5 <= boss_top - 1.2, "bar screw does not suit the bar and the case insert");
-assert(bar_screw_l - (mount_t - bar_t) >= 0.75 * ins_l && bar_screw_l <= mount_t - 0.5, "bar screw does not suit the mount and the bar's insert");
-assert(bar_t - bar_seat >= 3.1 && bar_t >= ins_l, "bar too thin for the screw heads or its inserts");
+foot_grip = foot_screw_l - foot_wash_t - foot_t;  // M4 thread in the mount
+assert(foot_grip >= 6 && foot_grip <= mount_t - 1, "foot screw too short for its insert, or it comes out under the mount");
+for (p = foot_pts) assert(dist_rect(p, ant_x0, ant_x1, ant_y0, ant_y1) >= antenna_keepout, str("foot screw at ", p, " is inside the antenna keepout"));
 // AMPS screws are under the antenna: straight-line height from their heads to the lowest antenna part
 assert(z_pcb_back - (revb ? rb_parts[2][4] : 0) + mount_t - amps_top >= antenna_keepout, "AMPS screw heads are inside the antenna keepout");
-echo(str("screws: M3 x ", screw_l, " (lid, AMPS mount ribbon end), ", screw_l - mount_t, " mm into the mount inserts; AMPS head top ",
-         mount_t - amps_top, " mm below the case"));
+echo(str("feet: M4 x ", foot_screw_l, ", ", foot_grip, " mm into the mount, ", 2 * foot_x, " x ", 2 * (in_w / 2 + foot_out), " mm between screws; ",
+         in_w + 2 * (foot_out + foot_r), " mm wide over the feet; AMPS head top ", mount_t - amps_top, " mm below the case"));
 assert(body_h - lid_ins_h >= floor_t && screw_l - lid_t >= 0.75 * ins_l, "lid screw does not suit the insert depth");
 if (usb_panel != "none") {
     assert(usb_z - jack_nut_d / 2 - 0.5 >= jack_floor - 0.001 && usb_z + jack_nut_d / 2 + 0.5 <= body_h - 1 + 0.001,
@@ -333,9 +330,11 @@ if (usb_panel != "none") {
     echo(str("USB jack: ", jack_wall, " mm wall at the jack, jack body ", dist_rect([jack_in - jack_rear_l, aa_cy + jack_rear_d / 2], ant_x0, ant_x1, ant_y0, ant_y1),
              " mm from the antenna zone"));
 }
-if (vent) assert(vent_z - vent_pad_d / 2 >= 0.5 && vent_z + vent_pad_d / 2 <= body_h - rim_h - (rim_w - wall_lo)
-                 && abs(vent_x - (in_x0 + 6)) > lobe_r + vent_pad_d / 2 && abs(vent_x - mid_x) > lobe_r + vent_pad_d / 2,
-                 "vent flat runs into the rim chamfer, the floor or a screw lobe");
+if (vent) {
+    assert(vent_z - vent_pad_d / 2 >= 0.5 && vent_z + vent_pad_d / 2 <= body_h - rim_h - (rim_w - wall_lo), "vent flat runs into the rim chamfer or the floor");
+    for (o = concat([for (x = scr_x) [x, lobe_r]], [for (s = [-1, 1]) [mid_x + s * foot_x, foot_w / 2]], button21 ? [[btn_x[btn_i], boot_flange_d / 2 + 3]] : []))
+        assert(abs(vent_x - o[0]) >= o[1] + vent_pad_d / 2, str("vent flat runs into the screw lobe, foot or boot at x = ", o[0]));
+}
 if (!revb) { // Rev B carries C1 on the board: no bay; the desiccant takes the button-side corner
     assert(in_x1 - 0.6 - end_x0 >= c1_l + c1_lead + 0.5 && cap_y1 - in_y0 - 0.6 >= c1_t + 0.5
            && floor_t + 0.05 + cap_h <= body_h + lid_t - 2.5 && in_x1 - 0.6 - perf_x0 >= perf_l, "hold-up bay too small for C1 and the perfboard");
@@ -449,8 +448,6 @@ module body_internals() {
     // pigtail clip: press the twisted pair between two ribs
     for (y = [clip_y - clip_gap / 2 - 1.2, clip_y + clip_gap / 2])
         translate([clip_x0, y, 0]) cube([5, 1.2, floor_t + clip_h]);
-    // blind boss for the AMPS mount inserts (no hole through the floor)
-    for (p = mount_ins) translate(p) cylinder(d = boss_d, h = boss_top);
     // guide shelf under the plunger, up to the button: takes the wedge's down force within 1 mm of the
     // actuator, so the rod can only tip by its play in the hole (check.sh tests that). It stops where the battery starts. Its top is level with the floor of the rod hole.
     if (button21 && !revb) translate([btn_x[btn_i] - paddle_w / 2 - 1, in_y0, 0])
@@ -459,10 +456,29 @@ module body_internals() {
     for (y = revb ? [cap_y1] : [cap_y1, desic_y0]) translate([end_x0, y, 0]) cube([in_x1 - end_x0 + 0.5, rib_t, floor_t + rib_h]);
 }
 
+// feet for the screws into the AMPS mount, and the lanyard tab: they lie on the print bed with the floor
+module feet() {
+    linear_extrude(foot_t) difference() {
+        union() {
+            for (p = foot_pts) hull() {
+                translate(p) circle(foot_r);
+                translate([p[0] - foot_w / 2, p[1] < aa_cy ? in_y0 - 2 : in_y1 + 1]) square([foot_w, 1]);
+            }
+            hull() {
+                translate([lug_x, aa_cy]) circle((lug_hole + hole_tol) / 2 + lug_wall);
+                translate([in_x0 - 2, aa_cy - 10]) square([1, 20]);
+            }
+        }
+        for (p = foot_pts) translate(p) circle(d = 4.5 + hole_tol);
+        translate([lug_x, aa_cy]) circle(d = lug_hole + hole_tol);
+    }
+}
+
 module body() {
     difference() {
         union() {
             body_shell();
+            feet();
             intersection() { body_internals(); linear_extrude(body_h + 5) irect(0.01); }
             // gasket ridge on the rim
             translate([0, 0, body_h])
@@ -472,12 +488,6 @@ module body() {
         for (s = screws) translate([s[0], s[1], 0]) {
             translate([0, 0, body_h - ins_l - 1.5]) cylinder(d = ins_d, h = ins_l + 2);
             translate([0, 0, body_h - lid_ins_h]) cylinder(d = screw_tip + hole_tol, h = lid_ins_h);
-        }
-        // AMPS mount inserts, blind from below, with a 0.5 mm lead-in chamfer and room for the M3 x 14 tip
-        for (p = mount_ins) translate([p[0], p[1], -0.01]) {
-            cylinder(d = ins_d, h = ins_l + 0.5);
-            cylinder(d1 = ins_d + 1, d2 = ins_d, h = 0.5);
-            cylinder(d = screw_tip + hole_tol, h = boss_top - 1.2);
         }
         if (usb_panel != "none") {
             translate([usb_panel == "knockout" ? in_x1 - 0.01 : in_x1 - 1, aa_cy, usb_z])
@@ -558,41 +568,15 @@ module lid() {
 // ---------------- AMPS mount: fixed plate, case on top, XCDBP below ----------------
 // In place its top is at z = 0 (the case underside). Printed XCDBP face down: every pocket opens upward.
 module amps_mount() {
-    xs = [for (p = mount_ins) p[0]]; ys = [for (p = mount_ins) p[1]];
-    ax = [for (p = amps_pts) p[0]]; ay = [for (p = amps_pts) p[1]];
-    e = amps_pocket_d / 2 + 2;
     translate([0, 0, -mount_t]) difference() {
-        linear_extrude(mount_t) offset(r = -5) offset(r = 5) { // rounds the inside corners
-            rrect(min(xs) - 5, min(ys) - 5, mid_x, max(ys) + 5, 4);          // under the ribbon-end inserts
-            rrect(mid_x, aa_cy - bar_hy - bar_rail, bar_x1, aa_cy + bar_hy + bar_rail, 4); // under the bar, with its rails
-            rrect(min(ax) - e, min(ay) - e, max(ax) + e, max(ay) + e, 6);    // round the AMPS pattern
-            hull() {                                                         // lanyard tab
-                translate([lug_x, aa_cy]) circle((lug_hole + hole_tol) / 2 + lug_wall);
-                translate([min(xs) - 5, min(ys) - 1]) square([1, max(ys) - min(ys) + 2]);
-            }
+        linear_extrude(mount_t) hull() for (p = foot_pts) translate(p) circle(foot_r);
+        for (p = foot_pts) translate([p[0], p[1], 0]) { // M4 inserts, pressed in from the top
+            translate([0, 0, -1]) cylinder(d = foot_ins_d, h = mount_t + 2);
+            translate([0, 0, mount_t - 0.5]) cylinder(d1 = foot_ins_d, d2 = foot_ins_d + 2, h = 1);
         }
-        translate([lug_x, aa_cy, -1]) cylinder(d = lug_hole + hole_tol, h = mount_t + 2);
-        translate([bar_x0 - tol, aa_cy - bar_hy - tol, mount_t - bar_t]) cube([100, 2 * (bar_hy + tol), bar_t + 1]); // step for the bar, open at the end
-        for (p = concat(ribbon_ins, bar_pts)) translate([p[0], p[1], -1]) cylinder(d = 3.2 + hole_tol, h = mount_t + 2);
         for (p = amps_pts) translate([p[0], p[1], 0]) {
             translate([0, 0, -1]) cylinder(d = grommets ? grommet_hole : amps_clear + hole_tol, h = mount_t + 2);
             translate([0, 0, amps_panel]) cylinder(d = amps_pocket_d, h = mount_t);
-        }
-    }
-}
-
-// Bar between the case's USB end and the AMPS mount. In place its top is at z = 0, against the case.
-// Printed case face down: the head recesses open upward.
-module mount_bar() {
-    translate([0, 0, -bar_t]) difference() {
-        linear_extrude(bar_t) rrect(bar_x0, aa_cy - bar_hy, bar_x1, aa_cy + bar_hy, 2);
-        for (p = usb_ins) translate([p[0], p[1], -1]) {
-            cylinder(d = 3.2 + hole_tol, h = bar_t + 2);
-            cylinder(d = m3_head_d + 0.5 + hole_tol, h = bar_t - bar_seat + 1);
-        }
-        for (p = bar_pts) translate([p[0], p[1], 0]) { // inserts, pressed in from the case side
-            translate([0, 0, -1]) cylinder(d = ins_d, h = bar_t + 2);
-            translate([0, 0, bar_t - 0.5]) cylinder(d1 = ins_d, d2 = ins_d + 1.04, h = 0.52);
         }
     }
 }
@@ -766,21 +750,31 @@ module board_envelope(user_button = true) {
 module pane() { // held by its outer face, on the tape
     translate([aa_cx - pane_l / 2, aa_cy - pane_w / 2, z_pcb_front + recess_d]) linear_extrude(pane_t) rrect(0, 0, pane_l, pane_w, pane_r);
 }
-// M3 screws (shank 3.0, socket head 5.5 x 3): lid screws from the top, the others from below
+// M3 screws (shank 3.0, socket head 5.5 x 3)
 module lid_screws() {
     for (s = screws) translate([s[0], s[1], body_h + lid_t - screw_l]) {
         cylinder(d = 3, h = screw_l); translate([0, 0, screw_l]) cylinder(d = m3_head_d, h = 3);
     }
 }
-module m3_up(p, z, l) { translate([p[0], p[1], z - 3]) { cylinder(d = m3_head_d, h = 3); cylinder(d = 3, h = 3 + l); } } // head seats at z
-module mount_screws() { // through the mount: ribbon end into the case, USB end into the bar
-    for (p = ribbon_ins) m3_up(p, -mount_t, screw_l);
-    for (p = bar_pts) m3_up(p, -mount_t, bar_screw_l);
+// M4 screws with their washers, down through the feet into the mount
+module foot_screws() {
+    for (p = foot_pts) translate([p[0], p[1], foot_t]) {
+        cylinder(d = foot_wash_d, h = foot_wash_t);
+        translate([0, 0, foot_wash_t]) cylinder(d = foot_head_d, h = foot_head_h);
+        translate([0, 0, foot_wash_t - foot_screw_l]) cylinder(d = 4, h = foot_screw_l);
+    }
 }
-module bar_screws() { for (p = usb_ins) m3_up(p, -bar_seat, bar_screw_l); } // through the bar into the case
-module mount_keys() { for (p = concat(ribbon_ins, bar_pts)) translate([p[0], p[1], -60]) cylinder(d = 3, h = 60 - mount_t); } // 2.5 mm hex key
-// the XCDBP and the top clamp under it, at their worst: grommets fully squashed, any width across the case
-module xcdbp() { translate([mount_c[0] - xcdbp_half, aa_cy - 50, -60]) cube([2 * xcdbp_half, 100, 60 - mount_t]); }
+// the way in from above for each screw and its driver: the feet screws past the closed case, the AMPS screws before the case is on
+module foot_drivers() { for (p = foot_pts) translate([p[0], p[1], foot_t + foot_wash_t]) cylinder(d = driver_d, h = 100); }
+module amps_drivers() { for (p = amps_pts) translate([p[0], p[1], amps_panel - mount_t]) cylinder(d = amps_wash_d, h = 100); }
+module vent_disc() { translate([vent_x, in_y0 - wall_lo, vent_z]) along_neg_y(1) circle(d = vent_pad_d); }
+// XCDBP, preview only: it lies one lower grommet flange below the mount
+module xcdbp() {
+    translate([0, 0, -mount_t - (grommets ? (grommet_l - grommet_panel) / 2 : 0) - xcdbp_t]) linear_extrude(xcdbp_t) difference() {
+        rrect(mount_c[0] - xcdbp_l / 2, mount_c[1] - xcdbp_w / 2, mount_c[0] + xcdbp_l / 2, mount_c[1] + xcdbp_w / 2, 5);
+        for (p = amps_pts) translate(p) circle(d = amps_d);
+    }
+}
 // AMPS screws with their washers; `up` = how far the plate has dropped on its grommets
 module amps_screws(up = 0, d = amps_d) {
     for (p = amps_pts) translate([p[0], p[1], -mount_t + up]) {
@@ -799,7 +793,9 @@ module assembly() {
             color("LightSteelBlue") translate([0, 0, body_h + explode]) lid();
             color("LightCyan", 0.5) translate([0, 0, explode]) pane();
             color("Teal") translate([0, 0, -explode]) amps_mount();
-            color("Tomato") translate([0, 0, -explode / 2]) mount_bar();
+            color("Red") translate([0, 0, explode / 2]) foot_screws();
+            color("DimGray") translate([0, 0, -explode / 2]) amps_screws();
+            color("Silver") translate([0, 0, -1.6 * explode]) xcdbp();
             color("Khaki") translate([0, explode, explode]) place_visors();
             if (button21) {
                 color("Gold") translate([0, explode, 0]) place_plunger();
@@ -816,7 +812,6 @@ if (part == "body") body();
 else if (part == "lid") rotate([180, 0, 0]) translate([0, 0, -lid_t]) lid(); // outer face on the bed
 else if (part == "usb_clamp") rotate([180, 0, 0]) translate([0, 0, -z_pcb_front - recess_d]) usb_clamp(); // pane face on the bed
 else if (part == "amps_mount") translate([0, 0, mount_t]) amps_mount(); // XCDBP face on the bed
-else if (part == "mount_bar") rotate([180, 0, 0]) mount_bar(); // case face on the bed
 else if (part == "button_boot") button_boot();
 else if (part == "button_plunger") button_plunger();
 else if (part == "visor") visor();

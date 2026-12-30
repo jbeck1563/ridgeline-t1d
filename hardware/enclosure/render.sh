@@ -25,7 +25,6 @@ stl lid lid
 stl usb_clamp usb_clamp
 stl amps_mount amps_mount
 stl amps_mount_landscape_M4 amps_mount -D 'amps_pattern="landscape_M4"'
-stl mount_bar mount_bar
 stl button_boot_TPU button_boot
 stl button_plunger button_plunger
 stl visor visor
@@ -40,17 +39,17 @@ png visor assembly 0,0,0,60,0,160,0
 png lid_top lid 0,0,0,220,0,20,0
 png lid_underside lid 0,0,0,40,0,20,0
 png amps_mount amps_mount 0,0,0,45,0,30,0 --render
-png assembly_mount assembly 0,0,0,125,0,30,0 -D explode=25
+png assembly_mount assembly 0,0,0,62,0,25,0 -D explode=25
 png button_parts assembly 0,0,0,75,0,330,0 -D explode=12
 png button_wedge button_view 69,9,16,90,0,90,88 --projection=o # section: at rest, clicked
 png pane_template pane_template 0,0,0,0,0,0,0
 png usb_clamp usb_clamp_view 0,0,0,50,0,320,0
 # every exported part as it sits on the build plate, print face down
-for p in body lid usb_clamp amps_mount mount_bar button_boot button_plunger visor; do
+for p in body lid usb_clamp amps_mount button_boot button_plunger visor; do
   png "print_$p" "$p" 0,0,0,60,0,35,0
 done
 # Rev B board (hardware/rev-b): the parts that differ, into stl/revb, and two previews
-for p in body lid visor button_plunger amps_mount mount_bar pane_template; do
+for p in body lid visor button_plunger amps_mount pane_template; do
   "$oscad" -q -D "part=\"$p\"" -D 'board="revb"' -o "$dir/stl/revb/$p.stl" "$scad"
 done
 png revb_assembly assembly 0,0,0,65,0,210,0 -D explode=25 -D 'board="revb"'
