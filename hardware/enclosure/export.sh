@@ -6,7 +6,7 @@
 set -euo pipefail
 dir=$(cd "$(dirname "$0")" && pwd)
 dest=${1:?usage: export.sh <dest-dir>}
-parts=(body body_no_jack lid usb_clamp amps_mount amps_mount_rot90 amps_mount_8-32_no_grommets
+parts=(body body_no_jack lid usb_clamp amps_mount amps_mount_landscape_M4 mount_bar
        button_boot_TPU button_plunger visor pane_template)
 mkdir -p "$dest"
 stls=(); for p in "${parts[@]}"; do stls+=("$dir/stl/$p.stl"); done
