@@ -49,24 +49,20 @@ for variant in e290 revb; do
   check "pane vs board"             'intersection() { pane(); board_envelope(); }'
   check "lid screws vs body"        'intersection() { body(); lid_screws(); } // the tips must not bottom out'
   check "lid screws vs lid"         'intersection() { translate([0, 0, body_h]) lid(); lid_screws(); }'
-  check "mount screws vs body"      'intersection() { body(); mount_screws(); } // the tips must not bottom out'
-  touches "mount screws reach 5 mm into the inserts" 'intersection() { translate([-10, -10, 4.9]) cube(200); mount_screws(); }'
-  check "lanyard cord vs case"      'intersection() { union() { body(); translate([0, 0, body_h]) lid(); amps_mount(); mount_bar(); } lanyard(); }'
-  check "mount bar vs body"         'intersection() { body(); translate([0, 0, -0.01]) mount_bar(); } // faces touch at z = 0'
-  check "bar screws vs body"        'intersection() { body(); bar_screws(); }'
-  check "bar screws vs bar"         'intersection() { mount_bar(); translate([0, 0, -0.01]) bar_screws(); }'
-  touches "bar screws reach 5 mm into the case inserts" 'intersection() { translate([-10, -10, 4.9]) cube(200); bar_screws(); }'
-  check "mount screws vs bar"       'intersection() { mount_bar(); mount_screws(); }'
-  touches "USB-end mount screws reach 5 mm into the bar" 'intersection() { translate([mid_x, -10, 4.9 - bar_t]) cube(200); mount_screws(); }'
-  check "XCDBP vs mount screws and hex key" 'intersection() { xcdbp(); union() { mount_screws(); mount_keys(); } }'
-  touches "self-test: the XCDBP covers the USB-end case screws" 'intersection() { xcdbp(); for (p = usb_ins) m3_up(p, -mount_t, screw_l); }'
+  check "lanyard cord vs case and mount" 'intersection() { union() { body(); translate([0, 0, body_h]) lid(); amps_mount(); } lanyard(); }'
+  check "vent disc vs body, feet, screws, boot" 'intersection() { translate([0, -0.02, 0]) vent_disc(); union() { body(); foot_screws(); place_boot(); } } // it lies on the wall'
+  # every screw goes in from above: the feet screws past the closed case, the AMPS screws before the case is on
+  check "feet screws vs body"       'intersection() { body(); translate([0, 0, 0.01]) foot_screws(); } // the washers sit on the feet'
+  check "feet screws from above vs closed case" 'intersection() { union() { body(); translate([0, 0, body_h]) lid(); lid_screws(); } foot_drivers(); }'
+  check "feet screws vs visor"      'visor_preload = -0.1; intersection() { foot_screws(); place_visors(); }'
+  touches "self-test: the visor covers the far-side feet screws" 'intersection() { foot_drivers(); place_visors(); }'
+  touches "feet screws reach 6 mm into the mount" 'intersection() { translate([-50, -50, -7]) cube([300, 200, 1]); foot_screws(); }'
   for v in "" 'amps_pattern = "landscape_M4";' "grommets = false;"; do
-    check "mount screws vs AMPS mount (${v:-default})" "$v intersection() { amps_mount(); translate([0, 0, -0.01]) mount_screws(); } // heads sit on the plate"
-    check "bar vs AMPS mount (${v:-default})"          "$v intersection() { amps_mount(); translate([0, 0, 0.01]) mount_bar(); } // the bar lies on the step"
-    check "bar screws vs AMPS mount (${v:-default})"   "$v intersection() { amps_mount(); bar_screws(); }"
+    check "feet screws vs AMPS mount (${v:-default})"  "$v intersection() { amps_mount(); foot_screws(); }"
     check "AMPS screws vs AMPS mount (${v:-default})"  "$v intersection() { amps_mount(); amps_screws(0.01); }"
+    check "AMPS screws from above vs AMPS mount (${v:-default})" "$v intersection() { amps_mount(); translate([0, 0, 0.01]) amps_drivers(); }"
     check "AMPS screws vs case, grommets squashed (${v:-default})" "$v intersection() { body(); amps_screws(grommets ? grommet_squash : 0); }"
-    check "AMPS screws vs mount screws and bar (${v:-default})" "$v intersection() { union() { mount_screws(); bar_screws(); mount_bar(); } amps_screws(0); }"
+    check "feet screws stay above the mount's underside (${v:-default})" "$v intersection() { foot_screws(); translate([-50, -50, -50 - mount_t]) cube([300, 200, 50]); }"
   done
   if [ "$variant" = e290 ]; then # Rev B has no USB-end pads (the lid clamps its corners) and no hold-up bay (C1 is on the board)
     check "USB-end clamp vs body"     'intersection() { body(); usb_clamp(); }'
